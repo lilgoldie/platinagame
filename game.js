@@ -76,31 +76,47 @@ let currentBulletSpeed = BULLET_SPEED;
 let currentSpawnRate = BULLET_SPAWN_RATE;
 let currentLevel = 1;
 
-// Audio
-const track1 = new Audio('liga.mp3');
-track1.loop = true;
-track1.volume = 0.5;
+// Audio - Lazy loaded to prevent blocking
+let track1 = null;
+let track2 = null;
+let audioLoaded = false;
 
-const track2 = new Audio('matrix_music.mp3');
-track2.loop = true;
-track2.volume = 0.5;
+function loadAudio() {
+    if (audioLoaded) return;
+    audioLoaded = true;
+
+    track1 = new Audio('liga.mp3');
+    track1.loop = true;
+    track1.volume = 0.5;
+    track1.preload = 'auto';
+
+    track2 = new Audio('matrix_music.mp3');
+    track2.loop = true;
+    track2.volume = 0.5;
+    track2.preload = 'auto';
+}
 
 function playMusic(track) {
+    if (!track) return;
+
     // Stop all first
-    track1.pause();
-    track2.pause();
+    if (track1) track1.pause();
+    if (track2) track2.pause();
 
     // Play requested
     track.currentTime = 0;
-    track.play().catch(e => console.log("Audio play failed (user interaction needed first)", e));
+    track.play().catch(e => console.log("Audio play failed", e));
 }
 
 function stopMusic() {
-    track1.pause();
-    track2.pause();
+    if (track1) track1.pause();
+    if (track2) track2.pause();
 }
 
 function startGame() {
+    // Load audio on first interaction
+    loadAudio();
+
     isPlaying = true;
     score = 0;
     scoreEl.innerText = score;
