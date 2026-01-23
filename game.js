@@ -160,8 +160,9 @@ function startGame() {
     gameOverScreen.classList.add('hidden');
     gameContainer.classList.remove('night-mode');
 
-    // Show player
-    player.style.display = 'block';
+    // Show player and game balance
+    player.classList.remove('hidden');
+    balanceEl.classList.remove('hidden');
 
     // Start Music
     track2.pause(); track2.currentTime = 0;
@@ -377,6 +378,9 @@ function gameOver() {
     totalBalanceEl.innerText = totalBalance; // Update menu balance
     gameOverScreen.classList.remove('hidden');
     if (tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('error');
+
+    // Hide game balance, show in menu/gameover
+    balanceEl.classList.add('hidden');
 }
 
 function returnToMenu() {
@@ -397,8 +401,9 @@ function returnToMenu() {
     startScreen.classList.remove('hidden');
     gameContainer.classList.remove('night-mode');
 
-    // Hide player
-    player.style.display = 'none';
+    // Hide player and balance
+    player.classList.add('hidden');
+    balanceEl.classList.add('hidden');
 
     // Update menu balance
     totalBalanceEl.innerText = totalBalance;
