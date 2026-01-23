@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="ru">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Platina Run</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;700;900&display=swap" rel="stylesheet">
+</head>
+
+<body>
+    <div id="game-container">
+        <div id="ui-layer">
+            <div id="score">0</div>
+            <div id="level-display">Level 1</div>
+            <div id="controls-hint">Tap Left / Right to Move</div>
+            <div id="start-screen">
+                <h1>PLATINA<br>ORBIT</h1>
+                <p>Protect the Bag 💰</p>
+                <button>PLAY</button>
+            </div>
+            <div id="game-over-screen" class="hidden">
+                <h2>WASTED</h2>
+                <p>Bag: <span id="final-score">0</span>$</p>
+                <button id="restart-btn">TRY AGAIN</button>
+            </div>
+        </div>
+
+        <div id="center-base"></div>
+        <div id="orbit-path"></div>
+        <div id="player"></div>
+    </div>
+    <script src="game.js"></script>
+</body>
+
+</html>

@@ -9,7 +9,9 @@ const startScreen = document.getElementById('start-screen');
 const gameOverScreen = document.getElementById('game-over-screen');
 const finalScoreEl = document.getElementById('final-score');
 const restartBtn = document.getElementById('restart-btn');
-const levelEl = document.getElementById('level-display');
+const menuBtn = document.getElementById('menu-btn');
+const balanceEl = document.getElementById('balance');
+const totalBalanceEl = document.getElementById('total-balance-value');
 
 // Game Settings
 const ORBIT_RADIUS = 120; // Radius of player orbit in px
@@ -21,12 +23,17 @@ const BULLET_SPAWN_RATE = 1500;
 // State
 let isPlaying = false;
 let score = 0;
+let totalBalance = parseInt(localStorage.getItem('platinaBalance')) || 0;
 let angle = 0; // Player angle in radians
 let bullets = [];
 let coins = [];
 let gameLoopId;
 let bulletInterval;
 let coinInterval;
+
+// Update balance display on load
+balanceEl.innerText = `💰 ${totalBalance}`;
+totalBalanceEl.innerText = totalBalance;
 
 // Dimensions
 let centerX = window.innerWidth / 2;
@@ -62,13 +69,28 @@ document.addEventListener('keydown', (e) => {
 });
 
 // Prevent start/restart buttons from triggering immediate direction switch
-startScreen.addEventListener('click', (e) => {
+const playBtn = document.getElementById('play-btn');
+const locationsBtn = document.getElementById('locations-btn');
+
+playBtn.addEventListener('click', (e) => {
     e.stopPropagation();
     startGame();
 });
+
+locationsBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    // TODO: Add locations functionality
+    alert('Locations feature coming soon!');
+});
+
 restartBtn.addEventListener('click', (e) => {
     e.stopPropagation();
     startGame();
+});
+
+menuBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    returnToMenu();
 });
 
 // Game Params (Mutable)
@@ -125,7 +147,6 @@ function startGame() {
 
     // Reset Levels
     currentLevel = 1;
-    levelEl.innerText = `LEVEL ${currentLevel}`;
     currentBulletSpeed = 1.5; // Start slow
     currentSpawnRate = 2000; // Start infrequent
 
@@ -138,6 +159,9 @@ function startGame() {
     startScreen.classList.add('hidden');
     gameOverScreen.classList.add('hidden');
     gameContainer.classList.remove('night-mode');
+
+    // Show player
+    player.style.display = 'block';
 
     // Start Music
     track2.pause(); track2.currentTime = 0;
@@ -157,7 +181,6 @@ function startGame() {
 
 function updateLevel() {
     currentLevel++;
-    levelEl.innerText = `LEVEL ${currentLevel}`;
 
     // Increase difficulty
     currentBulletSpeed += 0.5; // Faster bullets
@@ -298,9 +321,11 @@ function gameLoop() {
             c.el.style.transform = 'translate(-50%, -50%) scale(1.5)';
 
             score += 1;
+            totalBalance += 1;
             scoreEl.innerText = score;
+            balanceEl.innerText = `💰 ${totalBalance}`;
+            localStorage.setItem('platinaBalance', totalBalance);
             if (tg.HapticFeedback) tg.HapticFeedback.impactOccurred('light');
-            coinsActive--; // Decrement since we just picked it up
         }
     }
 
@@ -310,9 +335,12 @@ function gameLoop() {
         coins.forEach(c => c.el.remove());
         coins = [];
 
-        // Bonus points
-        score += 50;
+        // Bonus points - REMOVED per request
+        // score += 50;
+        // totalBalance += 50;
         scoreEl.innerText = score;
+        balanceEl.innerText = `💰 ${totalBalance}`;
+        localStorage.setItem('platinaBalance', totalBalance);
 
         // Background change check (LEVEL 2 starts at 500)
         if (score >= 500) {
@@ -346,6 +374,32 @@ function gameOver() {
     stopMusic();
 
     finalScoreEl.innerText = score;
+    totalBalanceEl.innerText = totalBalance; // Update menu balance
     gameOverScreen.classList.remove('hidden');
     if (tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('error');
+}
+
+function returnToMenu() {
+    isPlaying = false;
+    clearInterval(bulletInterval);
+    clearInterval(coinInterval);
+    cancelAnimationFrame(gameLoopId);
+    stopMusic();
+
+    // Clear entities
+    bullets.forEach(b => b.el.remove());
+    coins.forEach(c => c.el.remove());
+    bullets = [];
+    coins = [];
+
+    // Show menu, hide game over
+    gameOverScreen.classList.add('hidden');
+    startScreen.classList.remove('hidden');
+    gameContainer.classList.remove('night-mode');
+
+    // Hide player
+    player.style.display = 'none';
+
+    // Update menu balance
+    totalBalanceEl.innerText = totalBalance;
 }

@@ -98,6 +98,8 @@ body {
     /* Transformation happens in JS now */
     z-index: 10;
     filter: drop-shadow(0 0 10px rgba(187, 134, 252, 0.4));
+    display: none;
+    /* Скрыт до начала игры */
 }
 
 .bullet {
@@ -156,6 +158,19 @@ body {
     color: #ffd700;
 }
 
+#balance {
+    display: none;
+    /* Скрыт - баланс показывается только в меню */
+}
+
+#total-balance {
+    font-size: 20px;
+    font-weight: 700;
+    color: #ffd700;
+    margin-bottom: 20px;
+    text-shadow: 0 0 10px rgba(255, 215, 0, 0.5);
+}
+
 #start-screen,
 #game-over-screen {
     background: rgba(0, 0, 0, 0.85);
@@ -166,6 +181,19 @@ body {
     border: 1px solid rgba(255, 255, 255, 0.1);
     pointer-events: auto;
     transition: opacity 0.3s;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+}
+
+#menu-buttons {
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+    width: 100%;
+    max-width: 250px;
+    margin: 0 auto;
 }
 
 h1,
@@ -183,12 +211,45 @@ button {
     background: var(--primary-color);
     color: #000;
     border: none;
-    padding: 15px 40px;
+    padding: 15px 0;
+    /* Updated: 0 horizontal padding */
     font-size: 1.2rem;
     font-weight: bold;
     border-radius: 30px;
     cursor: pointer;
+    margin-top: 0;
+    transition: all 0.3s ease;
+    box-shadow: 0 4px 15px rgba(187, 134, 252, 0.4);
+    width: 100%;
+    /* Updated: 100% width */
+}
+
+button:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 20px rgba(187, 134, 252, 0.6);
+}
+
+button:active {
+    transform: translateY(0);
+}
+
+#locations-btn {
+    background: var(--accent-color);
+}
+
+#game-over-buttons {
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+    justify-content: center;
+    align-items: center;
+    width: 100%;
+    max-width: 250px;
     margin-top: 20px;
+}
+
+#menu-btn {
+    background: var(--accent-color);
 }
 
 .hidden {
@@ -204,13 +265,26 @@ button {
     opacity: 0.5;
     font-size: 14px;
 }
-#level-display {
-    position: absolute;
-    top: 20px;
-    left: 20px;
-    font-size: 24px;
-    font-weight: 700;
-    color: var(--accent-color);
-    text-transform: uppercase;
-    letter-spacing: 2px;
+
+@keyframes float-glow {
+
+    0%,
+    100% {
+        transform: translateY(0);
+        filter: drop-shadow(0 0 15px rgba(187, 134, 252, 0.6));
+    }
+
+    50% {
+        transform: translateY(-15px);
+        filter: drop-shadow(0 0 30px rgba(187, 134, 252, 1));
+    }
+}
+
+#menu-avatar {
+    width: 120px !important;
+    /* Чуть крупнее */
+    height: 120px !important;
+    margin-bottom: 25px !important;
+    animation: float-glow 3s ease-in-out infinite;
+    object-fit: contain;
 }

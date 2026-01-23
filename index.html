@@ -16,17 +16,24 @@
     <div id="game-container">
         <div id="ui-layer">
             <div id="score">0</div>
-            <div id="level-display">Level 1</div>
+            <div id="balance">💰 0</div>
             <div id="controls-hint">Tap Left / Right to Move</div>
             <div id="start-screen">
-                <h1>PLATINA<br>ORBIT</h1>
-                <p>Protect the Bag 💰</p>
-                <button>PLAY</button>
+                <img src="1769085933769.png" id="menu-avatar" alt="Character"
+                    style="width: 100px; height: 100px; margin-bottom: 20px; filter: drop-shadow(0 0 10px rgba(187, 134, 252, 0.4));">
+                <div id="total-balance">Balance: <span id="total-balance-value">0</span> 💰</div>
+                <div id="menu-buttons">
+                    <button id="play-btn">PLAY</button>
+                    <button id="locations-btn">LOCATIONS</button>
+                </div>
             </div>
             <div id="game-over-screen" class="hidden">
                 <h2>WASTED</h2>
                 <p>Bag: <span id="final-score">0</span>$</p>
-                <button id="restart-btn">TRY AGAIN</button>
+                <div id="game-over-buttons">
+                    <button id="restart-btn">TRY AGAIN</button>
+                    <button id="menu-btn">MENU</button>
+                </div>
             </div>
         </div>
 

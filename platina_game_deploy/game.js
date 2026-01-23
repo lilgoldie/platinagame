@@ -1,0 +1,335 @@
+const tg = window.Telegram.WebApp;
+tg.expand();
+tg.ready();
+
+const player = document.getElementById('player');
+const gameContainer = document.getElementById('game-container');
+const scoreEl = document.getElementById('score');
+const startScreen = document.getElementById('start-screen');
+const gameOverScreen = document.getElementById('game-over-screen');
+const finalScoreEl = document.getElementById('final-score');
+const restartBtn = document.getElementById('restart-btn');
+const levelEl = document.getElementById('level-display');
+
+// Game Settings
+const ORBIT_RADIUS = 120; // Radius of player orbit in px
+const PLAYER_SPEED = 0.05; // Radian per frame
+const BULLET_SPEED = 2; // Px per frame
+const COIN_SPAWN_RATE = 2000;
+const BULLET_SPAWN_RATE = 1500;
+
+// State
+let isPlaying = false;
+let score = 0;
+let angle = 0; // Player angle in radians
+let bullets = [];
+let coins = [];
+let gameLoopId;
+let bulletInterval;
+let coinInterval;
+
+// Dimensions
+let centerX = window.innerWidth / 2;
+let centerY = window.innerHeight / 2;
+
+// Resize handler
+window.addEventListener('resize', () => {
+    centerX = window.innerWidth / 2;
+    centerY = window.innerHeight / 2;
+});
+
+// Controls
+let direction = 1; // 1 = Clockwise, -1 = Counter-Clockwise
+let baseSpeed = PLAYER_SPEED;
+
+// Handle input (Touch, click, spacebar) to reverse direction
+const toggleDirection = (e) => {
+    if (!isPlaying) return;
+
+    // Prevent default browser behavior for touch (scrolling/zoom)
+    if (e.type === 'touchstart') e.preventDefault();
+
+    direction *= -1; // Switch direction
+};
+
+// Add listeners
+document.addEventListener('touchstart', toggleDirection, { passive: false });
+document.addEventListener('mousedown', toggleDirection);
+document.addEventListener('keydown', (e) => {
+    if (e.code === 'Space' || e.code === 'ArrowUp') {
+        toggleDirection(e);
+    }
+});
+
+// Prevent start/restart buttons from triggering immediate direction switch
+startScreen.addEventListener('click', (e) => {
+    e.stopPropagation();
+    startGame();
+});
+restartBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    startGame();
+});
+
+// Game Params (Mutable)
+let currentBulletSpeed = BULLET_SPEED;
+let currentSpawnRate = BULLET_SPAWN_RATE;
+let currentLevel = 1;
+
+// Audio
+const track1 = new Audio('liga.mp3');
+track1.loop = true;
+track1.volume = 0.5;
+
+const track2 = new Audio('matrix_music.mp3');
+track2.loop = true;
+track2.volume = 0.5;
+
+function playMusic(track) {
+    // Stop all first
+    track1.pause();
+    track2.pause();
+
+    // Play requested
+    track.currentTime = 0;
+    track.play().catch(e => console.log("Audio play failed (user interaction needed first)", e));
+}
+
+function stopMusic() {
+    track1.pause();
+    track2.pause();
+}
+
+function startGame() {
+    isPlaying = true;
+    score = 0;
+    scoreEl.innerText = score;
+    angle = -Math.PI / 2; // Start at top
+    direction = 1; // Default clockwise
+
+    // Reset Levels
+    currentLevel = 1;
+    levelEl.innerText = `LEVEL ${currentLevel}`;
+    currentBulletSpeed = 1.5; // Start slow
+    currentSpawnRate = 2000; // Start infrequent
+
+    // Clear old entities
+    bullets.forEach(b => b.el.remove());
+    coins.forEach(c => c.el.remove());
+    bullets = [];
+    coins = [];
+
+    startScreen.classList.add('hidden');
+    gameOverScreen.classList.add('hidden');
+    gameContainer.classList.remove('night-mode');
+
+    // Start Music
+    track2.pause(); track2.currentTime = 0;
+    playMusic(track1);
+
+    // Spawn loops
+    clearInterval(bulletInterval);
+    clearInterval(coinInterval);
+
+    bulletInterval = setInterval(spawnBullet, currentSpawnRate);
+    // coinInterval = setInterval(spawnCoin, COIN_SPAWN_RATE); // Removed
+
+    spawnCoinsCircle(); // Spawn all coins at start
+
+    gameLoopId = requestAnimationFrame(gameLoop);
+}
+
+function updateLevel() {
+    currentLevel++;
+    levelEl.innerText = `LEVEL ${currentLevel}`;
+
+    // Increase difficulty
+    currentBulletSpeed += 0.5; // Faster bullets
+    if (currentSpawnRate > 500) {
+        currentSpawnRate -= 250; // More frequent bullets
+    }
+
+    // Restart spawner with new rate
+    clearInterval(bulletInterval);
+    bulletInterval = setInterval(spawnBullet, currentSpawnRate);
+
+    // Optional: Visual feedback for level up could be added here
+    if (tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
+}
+
+
+
+function updatePlayerPosition() {
+    // Continuously move in current direction
+    angle += PLAYER_SPEED * direction;
+
+    // Calculate position
+    const x = centerX + Math.cos(angle) * ORBIT_RADIUS;
+    const y = centerY + Math.sin(angle) * ORBIT_RADIUS;
+
+    player.style.left = `${x}px`;
+    player.style.top = `${y}px`;
+
+    // Rotate head to face movement direction
+    // If direction is 1 (CW), angle+90 is tangent
+    // If direction is -1 (CCW), angle-90 is tangent
+    let rotationDeg = (angle * 180 / Math.PI);
+
+    if (direction === 1) {
+        rotationDeg += 90;
+    } else {
+        rotationDeg -= 90;
+    }
+
+    player.style.transform = `translate(-50%, -50%) rotate(${rotationDeg}deg)`;
+}
+
+function spawnBullet() {
+    if (!isPlaying) return;
+    const bullet = document.createElement('div');
+    bullet.classList.add('bullet');
+    gameContainer.appendChild(bullet);
+
+    // Random angle for bullet trajectory
+    const bulletAngle = Math.random() * Math.PI * 2;
+
+    bullets.push({
+        el: bullet,
+        x: centerX,
+        y: centerY,
+        vx: Math.cos(bulletAngle) * BULLET_SPEED,
+        vy: Math.sin(bulletAngle) * BULLET_SPEED
+    });
+}
+
+const TOTAL_COINS = 24; // How many coins in the circle
+
+function spawnCoinsCircle() {
+    // Fill the orbit with coins evenly spaced
+    for (let i = 0; i < TOTAL_COINS; i++) {
+        const coin = document.createElement('div');
+        coin.classList.add('coin');
+        gameContainer.appendChild(coin);
+
+        const coinAngle = (i / TOTAL_COINS) * Math.PI * 2;
+        const x = centerX + Math.cos(coinAngle) * ORBIT_RADIUS;
+        const y = centerY + Math.sin(coinAngle) * ORBIT_RADIUS;
+
+        coin.style.left = `${x}px`;
+        coin.style.top = `${y}px`;
+
+        coins.push({
+            el: coin,
+            x: x,
+            y: y,
+            angle: coinAngle,
+            active: true
+        });
+    }
+}
+// We no longer need spawnCoin single function
+
+
+function gameLoop() {
+    if (!isPlaying) return;
+
+    updatePlayerPosition();
+
+    // Update Bullets
+    for (let i = bullets.length - 1; i >= 0; i--) {
+        const b = bullets[i];
+        b.x += b.vx;
+        b.y += b.vy;
+        b.el.style.left = `${b.x}px`;
+        b.el.style.top = `${b.y}px`;
+
+        // Remove if off screen
+        const dist = Math.hypot(b.x - centerX, b.y - centerY);
+        if (dist > Math.max(window.innerWidth, window.innerHeight)) {
+            b.el.remove();
+            bullets.splice(i, 1);
+            continue;
+        }
+
+        // Collsion with Player
+        // Simple distance check since both are roughly circular/small
+        const playerX = centerX + Math.cos(angle) * ORBIT_RADIUS;
+        const playerY = centerY + Math.sin(angle) * ORBIT_RADIUS;
+        const distToPlayer = Math.hypot(b.x - playerX, b.y - playerY);
+
+        if (distToPlayer < 30) { // Hit radius
+            gameOver();
+            return;
+        }
+    }
+
+    // Check Coins
+    let coinsActive = 0;
+    for (let i = 0; i < coins.length; i++) {
+        const c = coins[i];
+        if (!c.active) continue;
+
+        coinsActive++;
+
+        // Check collision
+        const playerX = centerX + Math.cos(angle) * ORBIT_RADIUS;
+        const playerY = centerY + Math.sin(angle) * ORBIT_RADIUS;
+        const distToPlayer = Math.hypot(c.x - playerX, c.y - playerY);
+
+        if (distToPlayer < 40) { // Pickup
+            c.active = false;
+            c.el.style.opacity = '0'; // Hide instead of remove to keep array stable until reset
+            c.el.style.transform = 'translate(-50%, -50%) scale(1.5)';
+
+            score += 1;
+            scoreEl.innerText = score;
+            if (tg.HapticFeedback) tg.HapticFeedback.impactOccurred('light');
+            coinsActive--; // Decrement since we just picked it up
+        }
+    }
+
+    // Level Complete / Respawn Coins
+    if (coinsActive === 0 && coins.length > 0) {
+        // Clear old coins completely
+        coins.forEach(c => c.el.remove());
+        coins = [];
+
+        // Bonus points
+        score += 50;
+        scoreEl.innerText = score;
+
+        // Background change check (LEVEL 2 starts at 500)
+        if (score >= 500) {
+            gameContainer.classList.add('night-mode');
+
+            // Switch music if not already playing track2
+            if (track2.paused) {
+                // Crossfade or hard switch
+                track1.pause();
+                track2.currentTime = 0;
+                track2.play().catch(e => console.log(e));
+            }
+        } else {
+            gameContainer.classList.remove('night-mode');
+        }
+
+        updateLevel(); // Ramp up difficulty
+
+        // Respawn
+        spawnCoinsCircle();
+    }
+
+    gameLoopId = requestAnimationFrame(gameLoop);
+}
+
+function gameOver() {
+    isPlaying = false;
+    clearInterval(bulletInterval);
+    clearInterval(coinInterval);
+    cancelAnimationFrame(gameLoopId);
+    stopMusic();
+
+    finalScoreEl.innerText = score;
+    gameOverScreen.classList.remove('hidden');
+    if (tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('error');
+}
