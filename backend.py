@@ -82,9 +82,12 @@ def get_game_url():
     base_url = DEFAULT_GAME_URL
     if tunnel_url:
         if '?' in base_url:
-            return f"{base_url}&api={tunnel_url}"
+            final_url = f"{base_url}&api={tunnel_url}"
         else:
-            return f"{base_url}?api={tunnel_url}"
+            final_url = f"{base_url}?api={tunnel_url}"
+        print(f"DEBUG: Generated Game URL: {final_url}")
+        return final_url
+    print(f"DEBUG: No tunnel URL found, returning base: {base_url}")
     return base_url
 
 # --- API SERVER ---
