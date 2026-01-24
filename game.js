@@ -86,9 +86,7 @@ async function saveProgress() {
 }
 
 // Initial Sync
-if (tgUser && API_URL) {
-    syncUser();
-}
+syncUser();
 
 // ---------------------------------
 // ---------------------------------
