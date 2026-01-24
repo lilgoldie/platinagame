@@ -454,15 +454,14 @@ button:active {
 
 .fireball {
     position: absolute;
-    width: 20px;
-    height: 20px;
-    background: radial-gradient(circle, #ffe082 20%, #ff6f00 80%);
-    border-radius: 50% 50% 0 50%;
-    /* Teardrop shape */
-    transform: translate(-50%, -50%) rotate(-45deg);
-    box-shadow: 0 0 10px #ff6f00, 0 0 20px #ffca28;
+    width: 30px;
+    height: 12px;
+    background: linear-gradient(to right, #ff5722, #ffeb3b);
+    /* Red tail, Yellow head */
+    border-radius: 12px;
+    box-shadow: 0 0 10px #ff9800;
     z-index: 8;
-    animation: flame-flicker 0.1s infinite alternate;
+    /* Rotation handled in JS */
 }
 
 .fireball::after {

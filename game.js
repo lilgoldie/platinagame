@@ -288,11 +288,13 @@ const locationsData = {
         name: 'Время на веселье',
         price: 100000,
         trackUrl: 'fun.mp3',
-        bossImg: 'fun_time_center.png', // Icon for menu
-        bgImg: 'fun_time_bg.png', // Full background
+        bossImg: 'fun_time_center.png',
+        bgImg: 'fun_time_bg.png',
         bulletType: 'fireball',
-        scaleX: 0.75,
-        scaleY: 1.35,
+        centerWidth: 200, // Custom Size
+        centerHeight: 280,
+        scaleX: 1.1, // Adjusted for 200 center width (120 rad * 1.1 * 2 ~ 260)
+        scaleY: 1.5, // Adjusted for 280 center height (120 rad * 1.5 * 2 ~ 360)
         speedMultiplier: 1.5
     }
 };
@@ -622,11 +624,23 @@ function startGame() {
     // SETUP LOCATION
     const loc = locationsData[selectedLocKey];
 
-    // 1. Set Boss Image
+    // 1. Set Boss Image (Center base)
     const centerBase = document.getElementById('center-base');
-    if (loc.bossImg && loc.id !== 'fun_time') {
+    // Hide center base if no boss image
+    if (loc.bossImg) {
         centerBase.style.backgroundImage = `url('${loc.bossImg}')`;
         centerBase.style.display = 'block';
+
+        // Custom size for oval bosses
+        if (loc.centerWidth && loc.centerHeight) {
+            centerBase.style.width = loc.centerWidth + 'px';
+            centerBase.style.height = loc.centerHeight + 'px';
+            centerBase.style.borderRadius = '50%'; // Keep huge radius for oval
+        } else {
+            // Default reset
+            centerBase.style.width = '100px';
+            centerBase.style.height = '100px';
+        }
     } else {
         centerBase.style.display = 'none';
     }
@@ -767,12 +781,17 @@ function spawnBullet() {
     // Random angle for bullet trajectory
     const bulletAngle = Math.random() * Math.PI * 2;
 
+    // Apply rotation immediately if fireball (optimization: do once)
+    if (bullet.classList.contains('fireball')) {
+        bullet.style.transform = `translate(-50%, -50%) rotate(${bulletAngle}rad)`;
+    }
+
     bullets.push({
         el: bullet,
         x: centerX,
         y: centerY,
-        vx: Math.cos(bulletAngle) * BULLET_SPEED,
-        vy: Math.sin(bulletAngle) * BULLET_SPEED
+        vx: Math.cos(bulletAngle) * currentBulletSpeed,
+        vy: Math.sin(bulletAngle) * currentBulletSpeed
     });
 }
 
@@ -820,11 +839,8 @@ function gameLoop() {
         b.el.style.left = `${b.x}px`;
         b.el.style.top = `${b.y}px`;
 
-        if (b.el.classList.contains('fireball')) {
-            const angle = Math.atan2(b.vy, b.vx);
-            // Align tail (sharp corner) backwards
-            b.el.style.transform = `translate(-50%, -50%) rotate(${angle + 2.356}rad)`;
-        }
+        // Rotation is pre-calculated in spawnBullet for performance!
+        // No per-frame transform updates needed.
 
         // Remove if off screen
         const dist = Math.hypot(b.x - centerX, b.y - centerY);
