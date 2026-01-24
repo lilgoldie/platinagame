@@ -408,20 +408,30 @@ button:active {
 }
 
 /* Snowflakes */
-/* Snowflakes - Simple Round Particles */
+/* Snowflakes - Real Character */
 .snowflake {
     position: absolute;
-    width: 12px;
-    height: 12px;
-    background: #fff !important;
-    border-radius: 50% !important;
-    box-shadow: 0 0 8px #e0f7fa;
+    width: 24px;
+    height: 24px;
+    background: transparent !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    /* No glowing box */
     z-index: 5;
     transform: translate(-50%, -50%);
+    pointer-events: none;
 }
 
 .snowflake::after {
-    display: none;
+    content: "❄";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    font-size: 24px;
+    color: #e0f7fa;
+    text-shadow: 0 0 5px #00e5ff;
+    display: block;
 }
 
 /* Button Fixes */
