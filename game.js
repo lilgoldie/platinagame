@@ -155,6 +155,7 @@ function playMusic(track) {
     // Play requested
     // If it's already playing, leave it? Or restart? Use currentTime=0 to restart loop or just ensure playing.
     if (track.paused) {
+        track.currentTime = 0; // Always start from beginning
         track.play().catch(e => console.log("Audio play failed (waiting for interaction)", e));
     }
 }
