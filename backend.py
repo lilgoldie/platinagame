@@ -213,7 +213,10 @@ async def game_callback(callback_query: CallbackQuery):
          if imid:
             symbol = '&' if '?' in url else '?'
             url += f"{symbol}imid={imid}"
-         await callback_query.answer(url=url)
+         try:
+            await callback_query.answer(url=url)
+         except Exception as e:
+            print(f"Warning: Callback answer failed (likely timeout): {e}")
     else:
          await callback_query.answer(text=f"Error: Wrong game name. Check .env vs BotFather.")
 
