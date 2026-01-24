@@ -98,8 +98,6 @@ body {
     /* Transformation happens in JS now */
     z-index: 10;
     filter: drop-shadow(0 0 10px rgba(187, 134, 252, 0.4));
-    display: none;
-    /* Скрыт до начала игры */
 }
 
 .bullet {
