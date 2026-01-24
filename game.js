@@ -2,6 +2,29 @@ const tg = window.Telegram.WebApp;
 tg.expand();
 tg.ready();
 
+// Audio State (Global)
+let track1 = null; // Game music
+let track2 = null; // Night mode music
+let trackMenu = null; // Menu music
+let audioLoaded = false;
+
+// Try to autoplay music immediately (for Telegram/some browsers)
+try {
+    const tempAudio = new Audio('aston.mp3');
+    tempAudio.loop = true;
+    tempAudio.volume = 0.5;
+    tempAudio.play().then(() => {
+        // If successful, set it as our menu track
+        trackMenu = tempAudio;
+        audioLoaded = true;
+        // Load others in background
+        track1 = new Audio('liga.mp3'); track1.loop = true; track1.volume = 0.5;
+        track2 = new Audio('matrix_music.mp3'); track2.loop = true; track2.volume = 0.5;
+    }).catch(e => {
+        console.log("Autoplay blocked, waiting for click");
+    });
+} catch (e) { }
+
 const player = document.getElementById('player');
 const gameContainer = document.getElementById('game-container');
 const scoreEl = document.getElementById('score');
@@ -98,12 +121,7 @@ let currentBulletSpeed = BULLET_SPEED;
 let currentSpawnRate = BULLET_SPAWN_RATE;
 let currentLevel = 1;
 
-// Audio - Lazy loaded to prevent blocking
-// Audio - Lazy loaded to prevent blocking
-let track1 = null; // Game music
-let track2 = null; // Night mode music
-let trackMenu = null; // Menu music (Aston)
-let audioLoaded = false;
+// Audio loading logic
 
 function loadAudio() {
     if (audioLoaded) return;
