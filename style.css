@@ -407,6 +407,48 @@ button:active {
     cursor: pointer;
 }
 
+/* Snowflakes */
+.snowflake {
+    position: absolute;
+    width: 24px;
+    height: 24px;
+    font-size: 24px;
+    line-height: 24px;
+    text-align: center;
+    color: #e0f7fa;
+    /* Ice blue */
+    text-shadow: 0 0 8px #00e5ff;
+    z-index: 5;
+    background: transparent !important;
+    /* Override default bullet color */
+    border-radius: 0 !important;
+}
+
+.snowflake::after {
+    content: "❄";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+}
+
+/* Button Fixes */
+#locations-screen,
+#locations-list {
+    pointer-events: auto;
+}
+
+#locations-screen button,
+.loc-btn {
+    pointer-events: auto !important;
+    /* Ensure clickable */
+    cursor: pointer !important;
+    position: relative;
+    z-index: 200;
+    /* Above card bg */
+}
+
+/* Locations List CSS updates */
 .loc-name {
     font-weight: bold;
     font-size: 1.1rem;

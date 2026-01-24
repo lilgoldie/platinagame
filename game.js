@@ -123,9 +123,10 @@ const locationsData = {
         id: 'santa',
         name: 'Санта Клаус',
         price: 50000,
-        trackUrl: 'liga.mp3', // Placeholder music
+        trackUrl: 'santa.mp3', // Placeholder music
         bossImg: 'santa_boss.png',
-        bgImg: 'santa_bg.jpg'
+        bgImg: 'santa_bg.jpg',
+        bulletType: 'snowflake'
     }
 };
 
@@ -425,6 +426,13 @@ function spawnBullet() {
     if (!isPlaying) return;
     const bullet = document.createElement('div');
     bullet.classList.add('bullet');
+
+    // Check Bullet Type
+    const loc = locationsData[selectedLocKey];
+    if (loc && loc.bulletType === 'snowflake') {
+        bullet.classList.add('snowflake');
+    }
+
     gameContainer.appendChild(bullet);
 
     // Random angle for bullet trajectory
