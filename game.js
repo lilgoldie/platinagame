@@ -108,6 +108,14 @@ async function syncUser() {
             dbg.innerText = `❌ Error: ${e.message}`;
             dbg.style.color = "#ff0000";
         }
+        // Auto-retry connection
+        setTimeout(() => {
+            if (dbg) {
+                dbg.innerText = "🔄 Reconnecting...";
+                dbg.style.color = "#ffff00";
+            }
+            syncUser();
+        }, 3000);
     }
 }
 
