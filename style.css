@@ -454,29 +454,15 @@ button:active {
 
 .fireball {
     position: absolute;
-    width: 30px;
-    height: 12px;
-    background: linear-gradient(to right, #ff5722, #ffeb3b);
-    /* Red tail, Yellow head */
-    border-radius: 12px;
-    box-shadow: 0 0 10px #ff9800;
+    width: 24px;
+    height: 24px;
+    background: radial-gradient(circle at 35% 35%, #ffff00 0%, #ff5722 60%, transparent 100%);
+    border-radius: 50%;
     z-index: 8;
-    /* Rotation handled in JS */
+    will-change: transform;
 }
 
-.fireball::after {
-    content: "";
-    position: absolute;
-    top: -5px;
-    left: 5px;
-    width: 100%;
-    height: 100%;
-    background: inherit;
-    border-radius: inherit;
-    filter: blur(5px);
-    opacity: 0.7;
-    z-index: -1;
-}
+/* Cleanup */
 
 /* Button Fixes */
 #locations-screen,

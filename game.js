@@ -288,13 +288,13 @@ const locationsData = {
         name: 'Время на веселье',
         price: 100000,
         trackUrl: 'fun.mp3',
-        bossImg: 'fun_time_center.png',
-        bgImg: 'fun_time_bg.png',
+        bossImg: 'fun_time_real.png',
+        bgImg: '', // Pure black background
         bulletType: 'fireball',
-        centerWidth: 200, // Custom Size
+        centerWidth: 200,
         centerHeight: 280,
-        scaleX: 1.1, // Adjusted for 200 center width (120 rad * 1.1 * 2 ~ 260)
-        scaleY: 1.5, // Adjusted for 280 center height (120 rad * 1.5 * 2 ~ 360)
+        scaleX: 1.1,
+        scaleY: 1.5,
         speedMultiplier: 1.5
     }
 };
@@ -637,19 +637,30 @@ function startGame() {
             centerBase.style.height = loc.centerHeight + 'px';
             centerBase.style.borderRadius = '50%'; // Keep huge radius for oval
         } else {
-            // Default reset
-            centerBase.style.width = '100px';
             centerBase.style.height = '100px';
+        }
+
+        // Remove border for Fun Time (as requested "no white outline")
+        if (loc.id === 'fun_time') {
+            centerBase.style.border = 'none';
+            centerBase.style.boxShadow = 'none';
+        } else {
+            centerBase.style.border = '2px solid rgba(255, 255, 255, 0.1)';
+            centerBase.style.boxShadow = '0 0 50px rgba(0, 0, 0, 0.5)';
         }
     } else {
         centerBase.style.display = 'none';
     }
 
     // 2. Set Background Image (Game Mode)
-    // We set it on game-container directly
-    gameContainer.style.backgroundImage = `url('${loc.bgImg}')`;
-    gameContainer.style.backgroundSize = 'cover';
-    gameContainer.style.backgroundPosition = 'center';
+    if (loc.bgImg) {
+        gameContainer.style.backgroundImage = `url('${loc.bgImg}')`;
+        gameContainer.style.backgroundSize = 'cover';
+        gameContainer.style.backgroundPosition = 'center';
+    } else {
+        gameContainer.style.backgroundImage = 'none';
+        gameContainer.style.backgroundColor = '#000';
+    }
 
     // 3. Set Music Track
     // We update track1 to point to the selected location's track
