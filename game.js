@@ -12,6 +12,16 @@ let track2 = null; // Night mode music
 let trackMenu = null; // Menu music
 let audioLoaded = false;
 
+// Global Error Handler for user debugging
+window.onerror = function (msg, url, lineNo, columnNo, error) {
+    const dbg = document.getElementById('debug-status');
+    if (dbg) {
+        dbg.innerText = `JS Error: ${msg}`;
+        dbg.style.color = "red";
+    }
+    return false;
+};
+
 // --- ONLINE BACKEND INTEGRATION ---
 const urlParams = new URLSearchParams(window.location.search);
 // API URL passed via start_param or direct query needs to be handled carefully.
@@ -55,7 +65,7 @@ async function syncUser() {
             if (dbg) dbg.style.color = "#00ff00";
 
             // Update storage to keep in sync
-            localStorage.setItem('platinaBalance', totalBalance);
+            if (tgUser) localStorage.setItem(`platinaBalance_${tgUser.id}`, totalBalance);
         }
     } catch (e) {
         console.error("Sync load failed", e);
@@ -130,7 +140,9 @@ const BULLET_SPAWN_RATE = 1500;
 // State
 let isPlaying = false;
 let score = 0;
-let totalBalance = parseInt(localStorage.getItem('platinaBalance')) || 0;
+// Use user-specific storage key to prevent shared balance on same device
+const startBalance = tgUser ? (parseInt(localStorage.getItem(`platinaBalance_${tgUser.id}`)) || 0) : 0;
+let totalBalance = startBalance;
 let angle = 0; // Player angle in radians
 let bullets = [];
 let coins = [];
@@ -141,6 +153,13 @@ let coinInterval;
 // Update balance display on load
 balanceEl.innerText = `💰 ${totalBalance}`;
 totalBalanceEl.innerText = totalBalance;
+
+// DEBUG: Show API URL status immediately
+const dbg = document.getElementById('debug-status');
+if (dbg) {
+    if (!API_URL) dbg.innerText = "Check 1: No API URL in link";
+    else dbg.innerText = "Check 1: API URL Found";
+}
 
 // Dimensions
 let centerX = window.innerWidth / 2;
@@ -615,7 +634,7 @@ function gameLoop() {
             totalBalance += 1;
             scoreEl.innerText = score;
             balanceEl.innerText = `💰 ${totalBalance}`;
-            localStorage.setItem('platinaBalance', totalBalance);
+            if (tgUser) localStorage.setItem(`platinaBalance_${tgUser.id}`, totalBalance);
             if (tg.HapticFeedback) tg.HapticFeedback.impactOccurred('light');
         }
     }
@@ -631,7 +650,7 @@ function gameLoop() {
         // totalBalance += 50;
         scoreEl.innerText = score;
         balanceEl.innerText = `💰 ${totalBalance}`;
-        localStorage.setItem('platinaBalance', totalBalance);
+        if (tgUser) localStorage.setItem(`platinaBalance_${tgUser.id}`, totalBalance);
 
         // Background change check REMOVED (Legacy Level 2 logic)
         // Now handled by selected Location
