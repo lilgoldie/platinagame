@@ -637,6 +637,7 @@ function startGame() {
             centerBase.style.height = loc.centerHeight + 'px';
             centerBase.style.borderRadius = '50%'; // Keep huge radius for oval
         } else {
+            centerBase.style.width = '100px';
             centerBase.style.height = '100px';
         }
 
