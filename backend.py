@@ -113,9 +113,12 @@ async def handle_save_score(request):
                 try:
                     if inline_message_id:
                         await bot_instance.set_game_score(user_id=user_id, score=new_best, inline_message_id=inline_message_id, force=True)
+                        print(f"DEBUG: Score set via Inline ID: {inline_message_id}")
                     elif chat_id and message_id:
                         await bot_instance.set_game_score(user_id=user_id, score=new_best, chat_id=chat_id, message_id=message_id, force=True)
-                except Exception: pass
+                        print(f"DEBUG: Score set via Chat/Msg ID")
+                except Exception as e:
+                    print(f"ERROR setting game score: {e}")
             
             # 2. Send DM if Record (ONLY if score > 0)
             if is_record and score > 0:
@@ -154,6 +157,7 @@ router = Router()
 
 @router.message(Command("balance"))
 async def cmd_balance(message: types.Message):
+    print(f"DEBUG: /balance called by {message.from_user.id}")
     if message.from_user.id != ADMIN_ID:
         return 
     try:
@@ -185,6 +189,7 @@ async def cmd_balance(message: types.Message):
         conn.close()
         
     except Exception as e:
+        print(f"Balance error: {e}")
         await message.answer(f"❌ Error: {e}")
 
 @router.inline_query()

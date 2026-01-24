@@ -20,26 +20,45 @@ let IMID = urlParams.get('imid'); // Telegram Game Message ID
 // let API_URL = "https://your-tunnel-url.trycloudflare.com"; 
 
 const tgUser = tg.initDataUnsafe?.user;
+const bestScoreEl = document.getElementById('best-score');
 
 async function syncUser() {
-    if (!API_URL || !tgUser) return;
+    if (!API_URL || !tgUser) {
+        const dbg = document.getElementById('debug-status');
+        if (dbg) {
+            if (!API_URL) dbg.innerText = "⚠️ Offline (No API)";
+            else if (!tgUser) dbg.innerText = "⚠️ No User Data";
+        }
+        return;
+    }
 
     try {
-        const res = await fetch(`${API_URL}/api/load?id=${tgUser.id}`);
+        const res = await fetch(`${API_URL}/api/load?id=${tgUser.id}`, { cache: "no-store" });
         const data = await res.json();
         if (data) {
             // Update local state from server
             totalBalance = data.balance || totalBalance;
-            // Best score logic if we had one locally
-            // data.best_score...
+            let bestScore = data.best_score || 0;
 
             // Update UI
             totalBalanceEl.innerText = totalBalance;
             balanceEl.innerText = `💰 ${totalBalance}`;
+            if (bestScoreEl) bestScoreEl.innerText = `BEST: ${bestScore}`;
+
+            // Debug: Success
+            const dbg = document.getElementById('debug-status');
+            if (dbg) dbg.innerText = "✅ Online";
+            if (dbg) dbg.style.color = "#00ff00";
+
             // Update storage to keep in sync
             localStorage.setItem('platinaBalance', totalBalance);
         }
-    } catch (e) { console.error("Sync load failed", e); }
+    } catch (e) {
+        console.error("Sync load failed", e);
+        const dbg = document.getElementById('debug-status');
+        if (dbg) dbg.innerText = "❌ Connection Failed";
+        if (dbg) dbg.style.color = "#ff0000";
+    }
 }
 
 async function saveProgress() {
