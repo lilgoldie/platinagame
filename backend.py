@@ -34,12 +34,20 @@ DEFAULT_GAME_URL = "https://lilgoldie.github.io/platinagame/"
 def init_db():
     conn = sqlite3.connect('players.db')
     c = conn.cursor()
+    # Create table with inventory column
     c.execute('''CREATE TABLE IF NOT EXISTS players
-                 (id INTEGER PRIMARY KEY, username TEXT, first_name TEXT, best_score INTEGER, balance INTEGER)''')
+                 (id INTEGER PRIMARY KEY, username TEXT, first_name TEXT, best_score INTEGER, balance INTEGER, inventory TEXT)''')
+    
+    # Migration: Add inventory column if it doesn't exist
+    try:
+        c.execute("ALTER TABLE players ADD COLUMN inventory TEXT")
+    except sqlite3.OperationalError:
+        pass # Column already exists
+        
     conn.commit()
     conn.close()
 
-def update_player(user_id, username, first_name, score, balance):
+def update_player(user_id, username, first_name, score, balance, inventory_json):
     conn = sqlite3.connect('players.db')
     c = conn.cursor()
     c.execute("SELECT best_score, balance FROM players WHERE id=?", (user_id,))
@@ -58,10 +66,11 @@ def update_player(user_id, username, first_name, score, balance):
         new_best = current_best
     
     if row:
-        c.execute("UPDATE players SET username=?, first_name=?, best_score=?, balance=? WHERE id=?", 
-                  (username, first_name, new_best, balance, user_id))
+        c.execute("UPDATE players SET username=?, first_name=?, best_score=?, balance=?, inventory=? WHERE id=?", 
+                  (username, first_name, new_best, balance, inventory_json, user_id))
     else:
-        c.execute("INSERT INTO players VALUES (?,?,?,?,?)", (user_id, username, first_name, score, balance))
+        c.execute("INSERT INTO players (id, username, first_name, best_score, balance, inventory) VALUES (?,?,?,?,?,?)", 
+                  (user_id, username, first_name, score, balance, inventory_json))
         new_best = score
         # First game is technically a record, but maybe don't spam? Let's say yes.
         is_record = True
@@ -101,15 +110,20 @@ async def handle_save_score(request):
         balance = int(data.get('balance', 0))
         username = data.get('username', 'Unknown')
         first_name = data.get('first_name', 'Player')
-        
+        inventory = data.get('inventory', ["liga"]) # Default inv if not provided
+
         inline_message_id = data.get('inline_message_id')
-        chat_id = data.get('chat_id')
-        message_id = data.get('message_id')
+        
+        # Serialize list to JSON
+        if isinstance(inventory, list):
+            inventory_str = json.dumps(inventory)
+        else:
+             inventory_str = json.dumps(["liga"]) # Fallback
 
         if not user_id: return web.json_response({'status': 'error'}, status=400)
         
-        print(f"DEBUG: Saving score for user {user_id}: score={score}, balance={balance}")
-        new_best, is_record = update_player(user_id, username, first_name, score, balance)
+        print(f"DEBUG: Saving user {user_id}: score={score}, balance={balance}, inv={inventory_str}")
+        new_best, is_record = update_player(user_id, username, first_name, score, balance, inventory_str)
         print(f"DEBUG: Saved! New best: {new_best}, Is record: {is_record}")
         
         if bot_instance:
@@ -140,14 +154,18 @@ async def handle_get_data(request):
     if not user_id: return web.json_response({'status': 'error'}, status=400)
     conn = sqlite3.connect('players.db')
     c = conn.cursor()
-    c.execute("SELECT best_score, balance FROM players WHERE id=?", (user_id,))
+    c.execute("SELECT best_score, balance, inventory FROM players WHERE id=?", (user_id,))
     row = c.fetchone()
     conn.close()
     
-    # Add No-Cache headers? aiohttp handles headers in response
-    data = {'best_score': 0, 'balance': 0}
+    data = {'best_score': 0, 'balance': 0, 'inventory': ['liga']}
     if row:
-        data = {'best_score': row[0], 'balance': row[1]}
+        inv_list = ['liga']
+        if row[2]:
+            try:
+                inv_list = json.loads(row[2])
+            except: pass
+        data = {'best_score': row[0], 'balance': row[1], 'inventory': inv_list}
         
     return web.json_response(data)
 

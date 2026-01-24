@@ -75,12 +75,20 @@ async function syncUser() {
 
         if (data) {
             // Update local state from server
-            // ... (existing logic)
-            totalBalance = data.balance || totalBalance;
+            totalBalance = data.balance !== undefined ? data.balance : totalBalance;
             let bestScore = data.best_score || 0;
 
+            // Sync Inventory from Server
+            if (data.inventory && Array.isArray(data.inventory)) {
+                const serverInv = data.inventory;
+                serverInv.forEach(id => {
+                    if (!purchasedLocs.includes(id)) purchasedLocs.push(id);
+                });
+                // Save merged back to local
+                localStorage.setItem('platinaPurchasedLocs', JSON.stringify(purchasedLocs));
+            }
+
             // Update UI
-            // ...
             totalBalanceEl.innerText = totalBalance;
             balanceEl.innerText = `💰 ${totalBalance}`;
             if (bestScoreEl) bestScoreEl.innerText = `BEST: ${bestScore}`;
@@ -108,7 +116,7 @@ async function saveProgress() {
     if (!API_URL || !tgUser) return;
 
     try {
-        await fetch(`${API_URL}/api/save`, {
+        const res = await fetch(`${API_URL}/api/save`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -117,12 +125,16 @@ async function saveProgress() {
                 first_name: tgUser.first_name,
                 score: score, // Current run score
                 balance: totalBalance,
+                inventory: purchasedLocs,
                 inline_message_id: IMID
             })
         });
 
-        // Reload user data to update best score display
-        await syncUser();
+        const data = await res.json();
+        // Immediate UI Update from server response
+        if (data && data.new_best !== undefined) {
+            if (bestScoreEl) bestScoreEl.innerText = `BEST: ${data.new_best}`;
+        }
     } catch (e) { console.error("Save failed", e); }
 }
 
@@ -309,12 +321,19 @@ function renderLocations() {
             btnHtml = `<button class="loc-btn" style="background: #cf6679;" onclick="event.stopPropagation(); window.buyLocation('${loc.id}')">BUY</button>`;
         }
 
+        let priceHtml = '';
+        if (isSelected || isPurchased) {
+            priceHtml = `<div class="loc-price" style="color: #03dac6; opacity: 0.7;">OWNED</div>`;
+        } else {
+            priceHtml = `<div class="loc-price">${loc.price === 0 ? 'FREE' : loc.price + '$'}</div>`;
+        }
+
         // New horizontal structure
         card.innerHTML = `
             <img src="${loc.bossImg}" class="location-icon" alt="${loc.name}">
             <div class="loc-info">
                 <div class="loc-name">${loc.name}</div>
-                <div class="loc-price">${loc.price === 0 ? 'FREE' : loc.price + '$'}</div>
+                ${priceHtml}
             </div>
             ${btnHtml}
         `;
