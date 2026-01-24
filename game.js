@@ -282,6 +282,18 @@ const locationsData = {
         bossImg: 'santa_boss.png',
         bgImg: 'santa_bg.jpg',
         bulletType: 'snowflake'
+    },
+    'fun_time': {
+        id: 'fun_time',
+        name: 'Время на веселье',
+        price: 100000,
+        trackUrl: 'fun.mp3',
+        bossImg: 'fun_time_center.png',
+        bgImg: 'fun_time_center.png', // Dark background implied by image or overlay
+        bulletType: 'fireball',
+        scaleX: 1.4, // Oval width
+        scaleY: 0.7, // Oval height
+        speedMultiplier: 1.5
     }
 };
 
@@ -640,8 +652,17 @@ function startGame() {
 
     // Reset Levels
     currentLevel = 1;
-    currentBulletSpeed = 1.5; // Start slow
-    currentSpawnRate = 2000; // Start infrequent
+    const speedMult = loc.speedMultiplier || 1;
+    currentBulletSpeed = 1.5 * speedMult;
+    currentSpawnRate = 2000 / speedMult;
+
+    // Update Orbit Visual
+    const orbitPath = document.getElementById('orbit-path');
+    const sx = loc.scaleX || 1;
+    const sy = loc.scaleY || 1;
+    if (orbitPath) {
+        orbitPath.style.transform = `translate(-50%, -50%) scale(${sx}, ${sy})`;
+    }
 
     // Clear old entities
     bullets.forEach(b => b.el.remove());
@@ -700,8 +721,11 @@ function updatePlayerPosition() {
     angle += PLAYER_SPEED * direction;
 
     // Calculate position
-    const x = centerX + Math.cos(angle) * ORBIT_RADIUS;
-    const y = centerY + Math.sin(angle) * ORBIT_RADIUS;
+    const loc = locationsData[selectedLocKey];
+    const sx = loc.scaleX || 1;
+    const sy = loc.scaleY || 1;
+    const x = centerX + Math.cos(angle) * ORBIT_RADIUS * sx;
+    const y = centerY + Math.sin(angle) * ORBIT_RADIUS * sy;
 
     player.style.left = `${x}px`;
     player.style.top = `${y}px`;
@@ -727,8 +751,9 @@ function spawnBullet() {
 
     // Check Bullet Type
     const loc = locationsData[selectedLocKey];
-    if (loc && loc.bulletType === 'snowflake') {
-        bullet.classList.add('snowflake');
+    if (loc) {
+        if (loc.bulletType === 'snowflake') bullet.classList.add('snowflake');
+        if (loc.bulletType === 'fireball') bullet.classList.add('fireball');
     }
 
     gameContainer.appendChild(bullet);
@@ -755,8 +780,11 @@ function spawnCoinsCircle() {
         gameContainer.appendChild(coin);
 
         const coinAngle = (i / TOTAL_COINS) * Math.PI * 2;
-        const x = centerX + Math.cos(coinAngle) * ORBIT_RADIUS;
-        const y = centerY + Math.sin(coinAngle) * ORBIT_RADIUS;
+        const loc = locationsData[selectedLocKey];
+        const sx = loc.scaleX || 1;
+        const sy = loc.scaleY || 1;
+        const x = centerX + Math.cos(coinAngle) * ORBIT_RADIUS * sx;
+        const y = centerY + Math.sin(coinAngle) * ORBIT_RADIUS * sy;
 
         coin.style.left = `${x}px`;
         coin.style.top = `${y}px`;
@@ -796,8 +824,12 @@ function gameLoop() {
 
         // Collsion with Player
         // Simple distance check since both are roughly circular/small
-        const playerX = centerX + Math.cos(angle) * ORBIT_RADIUS;
-        const playerY = centerY + Math.sin(angle) * ORBIT_RADIUS;
+        // Recalculate player pos for collision (using current oval logic)
+        const loc = locationsData[selectedLocKey];
+        const sx = loc.scaleX || 1;
+        const sy = loc.scaleY || 1;
+        const playerX = centerX + Math.cos(angle) * ORBIT_RADIUS * sx;
+        const playerY = centerY + Math.sin(angle) * ORBIT_RADIUS * sy;
         const distToPlayer = Math.hypot(b.x - playerX, b.y - playerY);
 
         if (distToPlayer < 30) { // Hit radius
@@ -815,8 +847,12 @@ function gameLoop() {
         coinsActive++;
 
         // Check collision
-        const playerX = centerX + Math.cos(angle) * ORBIT_RADIUS;
-        const playerY = centerY + Math.sin(angle) * ORBIT_RADIUS;
+        // Recalculate player pos (optimization: could do once per frame but this is fine)
+        const loc = locationsData[selectedLocKey];
+        const sx = loc.scaleX || 1;
+        const sy = loc.scaleY || 1;
+        const playerX = centerX + Math.cos(angle) * ORBIT_RADIUS * sx;
+        const playerY = centerY + Math.sin(angle) * ORBIT_RADIUS * sy;
         const distToPlayer = Math.hypot(c.x - playerX, c.y - playerY);
 
         if (distToPlayer < 40) { // Pickup

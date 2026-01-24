@@ -434,6 +434,51 @@ button:active {
     display: block;
 }
 
+/* Fireball - Fun Time Location */
+@keyframes flame-flicker {
+    0% {
+        transform: translate(-50%, -50%) rotate(-45deg) scale(1);
+        opacity: 0.9;
+    }
+
+    50% {
+        transform: translate(-50%, -50%) rotate(-45deg) scale(1.1);
+        opacity: 1;
+    }
+
+    100% {
+        transform: translate(-50%, -50%) rotate(-45deg) scale(1);
+        opacity: 0.9;
+    }
+}
+
+.fireball {
+    position: absolute;
+    width: 20px;
+    height: 20px;
+    background: radial-gradient(circle, #ffe082 20%, #ff6f00 80%);
+    border-radius: 50% 50% 0 50%;
+    /* Teardrop shape */
+    transform: translate(-50%, -50%) rotate(-45deg);
+    box-shadow: 0 0 10px #ff6f00, 0 0 20px #ffca28;
+    z-index: 8;
+    animation: flame-flicker 0.1s infinite alternate;
+}
+
+.fireball::after {
+    content: "";
+    position: absolute;
+    top: -5px;
+    left: 5px;
+    width: 100%;
+    height: 100%;
+    background: inherit;
+    border-radius: inherit;
+    filter: blur(5px);
+    opacity: 0.7;
+    z-index: -1;
+}
+
 /* Button Fixes */
 #locations-screen,
 #locations-list,
