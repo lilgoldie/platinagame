@@ -10,7 +10,7 @@ def main():
         os.remove("tunnel_url.txt")
 
     process = subprocess.Popen(
-        ["cloudflared", "tunnel", "--url", "http://localhost:8080"],
+        ["cloudflared", "tunnel", "--url", "http://localhost:8081"],
         stderr=subprocess.PIPE,
         stdout=subprocess.PIPE,
         text=True,

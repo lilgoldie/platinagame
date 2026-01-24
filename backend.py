@@ -4,12 +4,15 @@ import sqlite3
 import json
 import asyncio
 from aiogram import Bot, Dispatcher, types, Router, F
+from aiogram.filters import Command
 from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton, InlineQueryResultGame, CallbackQuery
 from aiohttp import web
 import aiohttp_cors
 
 # Logging
 logging.basicConfig(level=logging.INFO)
+
+ADMIN_ID = 7548760150
 
 # --- CONFIG ---
 def load_env():
@@ -43,11 +46,16 @@ def update_player(user_id, username, first_name, score, balance):
     row = c.fetchone()
     
     current_best = 0
+    is_record = False
+    
     if row:
         current_best = row[0]
     
-    # We only update DB score if it's higher. But for game logic, we might need to know if it's high score.
-    new_best = max(current_best, score)
+    if score > current_best:
+        new_best = score
+        is_record = True
+    else:
+        new_best = current_best
     
     if row:
         c.execute("UPDATE players SET username=?, first_name=?, best_score=?, balance=? WHERE id=?", 
@@ -55,10 +63,12 @@ def update_player(user_id, username, first_name, score, balance):
     else:
         c.execute("INSERT INTO players VALUES (?,?,?,?,?)", (user_id, username, first_name, score, balance))
         new_best = score
+        # First game is technically a record, but maybe don't spam? Let's say yes.
+        is_record = True
         
     conn.commit()
     conn.close()
-    return new_best
+    return new_best, is_record
 
 # --- HELPER: Get dynamic URL ---
 def get_game_url():
@@ -71,7 +81,10 @@ def get_game_url():
     
     base_url = DEFAULT_GAME_URL
     if tunnel_url:
-        return f"{base_url}?api={tunnel_url}"
+        if '?' in base_url:
+            return f"{base_url}&api={tunnel_url}"
+        else:
+            return f"{base_url}?api={tunnel_url}"
     return base_url
 
 # --- API SERVER ---
@@ -86,28 +99,31 @@ async def handle_save_score(request):
         username = data.get('username', 'Unknown')
         first_name = data.get('first_name', 'Player')
         
-        # Additional params for setGameScore
         inline_message_id = data.get('inline_message_id')
         chat_id = data.get('chat_id')
         message_id = data.get('message_id')
 
         if not user_id: return web.json_response({'status': 'error'}, status=400)
             
-        new_best = update_player(user_id, username, first_name, score, balance)
+        new_best, is_record = update_player(user_id, username, first_name, score, balance)
         
-        # Set Score in Telegram
-        # Only set if score > 0. TG updates table automatically.
-        if bot_instance and (score > 0): 
-            try:
-                if inline_message_id:
-                    await bot_instance.set_game_score(user_id=user_id, score=new_best, inline_message_id=inline_message_id, force=True)
-                    print(f"Sent score to TG (inline): {new_best}")
-                elif chat_id and message_id:
-                    await bot_instance.set_game_score(user_id=user_id, score=new_best, chat_id=chat_id, message_id=message_id, force=True)
-                    print(f"Sent score to TG (chat): {new_best}")
-            except Exception as e:
-                # This error happens if score is not higher than previous or message too old, safe to ignore usually
-                pass
+        if bot_instance:
+            # 1. Update TG Score Table
+            if score > 0: 
+                try:
+                    if inline_message_id:
+                        await bot_instance.set_game_score(user_id=user_id, score=new_best, inline_message_id=inline_message_id, force=True)
+                    elif chat_id and message_id:
+                        await bot_instance.set_game_score(user_id=user_id, score=new_best, chat_id=chat_id, message_id=message_id, force=True)
+                except Exception: pass
+            
+            # 2. Send DM if Record (ONLY if score > 0)
+            if is_record and score > 0:
+                try:
+                    msg_text = f"🏆 <b>NEW RECORD!</b>\n\nCongratulations, {first_name}!\nYou scored: <b>{new_best}</b> points in Platina Orbit! 🚀"
+                    await bot_instance.send_message(user_id, msg_text, parse_mode="HTML")
+                except Exception as e:
+                    print(f"Could not send DM to {user_id}: {e}")
 
         return web.json_response({'status': 'ok', 'new_best': new_best})
     except Exception as e:
@@ -122,16 +138,57 @@ async def handle_get_data(request):
     c.execute("SELECT best_score, balance FROM players WHERE id=?", (user_id,))
     row = c.fetchone()
     conn.close()
-    if row: return web.json_response({'best_score': row[0], 'balance': row[1]})
-    else: return web.json_response({'best_score': 0, 'balance': 0})
+    
+    # Add No-Cache headers? aiohttp handles headers in response
+    data = {'best_score': 0, 'balance': 0}
+    if row:
+        data = {'best_score': row[0], 'balance': row[1]}
+        
+    return web.json_response(data)
+
+async def handle_leaderboard(request):
+    return web.json_response({'status': 'ok'})
 
 # --- BOT HANDLERS ---
 router = Router()
 
+@router.message(Command("balance"))
+async def cmd_balance(message: types.Message):
+    if message.from_user.id != ADMIN_ID:
+        return 
+    try:
+        parts = message.text.split()
+        if len(parts) < 2:
+            await message.answer("⚠️ Usage: /balance <amount> [user_id]")
+            return
+            
+        amount = int(parts[1])
+        target_id = ADMIN_ID
+        
+        if len(parts) > 2:
+            target_id = int(parts[2])
+        
+        conn = sqlite3.connect('players.db')
+        c = conn.cursor()
+        
+        c.execute("SELECT id FROM players WHERE id=?", (target_id,))
+        if c.fetchone():
+            c.execute("UPDATE players SET balance=? WHERE id=?", (amount, target_id))
+            await message.answer(f"✅ Balance set to {amount} for ID {target_id}")
+        else:
+            # Create user if not exists (Admin case or manual add)
+            c.execute("INSERT INTO players (id, username, first_name, best_score, balance) VALUES (?, ?, ?, ?, ?)", 
+                      (target_id, "Unknown", "Unknown", 0, amount))
+            await message.answer(f"✅ Created user {target_id} with balance {amount}")
+                      
+        conn.commit()
+        conn.close()
+        
+    except Exception as e:
+        await message.answer(f"❌ Error: {e}")
+
 @router.inline_query()
 async def inline_handler(query: types.InlineQuery):
-    # Return NATIVE GAME button
-    # This requires the game to be created in BotFather with short name GAME_SHORT_NAME
     results = [
         InlineQueryResultGame(
             id="1",
@@ -140,21 +197,17 @@ async def inline_handler(query: types.InlineQuery):
     ]
     await query.answer(results)
 
-@router.callback_query(F.game_short_name == GAME_SHORT_NAME)
+@router.callback_query()
 async def game_callback(callback_query: CallbackQuery):
-    # When user clicks "Play", we send the URL
-    url = get_game_url()
-    
-    # Pass inline_message_id to game so it can report score back
-    imid = callback_query.inline_message_id
-    if imid:
-        if '?' in url:
-            url += f"&imid={imid}"
-        else:
-            url += f"?imid={imid}"
-            
-    print(f"Launching game: {url}")
-    await callback_query.answer(url=url)
+    if callback_query.game_short_name == GAME_SHORT_NAME:
+         url = get_game_url()
+         imid = callback_query.inline_message_id
+         if imid:
+            symbol = '&' if '?' in url else '?'
+            url += f"{symbol}imid={imid}"
+         await callback_query.answer(url=url)
+    else:
+         await callback_query.answer(text=f"Error: Wrong game name. Check .env vs BotFather.")
 
 # --- MAIN ---
 async def main():
@@ -170,7 +223,6 @@ async def main():
     dp = Dispatcher()
     dp.include_router(router)
     
-    # Web App
     app = web.Application()
     app.add_routes([
         web.post('/api/save', handle_save_score),
@@ -182,11 +234,10 @@ async def main():
 
     runner = web.AppRunner(app)
     await runner.setup()
-    site = web.TCPSite(runner, '0.0.0.0', 8080)
+    site = web.TCPSite(runner, '0.0.0.0', 8081) # Port 8081
     await site.start()
     
-    print("✅ SERVER READY (Native Game Mode)")
-    print(f"   Game Short Name: {GAME_SHORT_NAME}")
+    print("✅ SERVER READY (Port 8081)")
     
     await dp.start_polling(bot)
 

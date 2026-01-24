@@ -67,20 +67,7 @@ if (tgUser && API_URL) {
     syncUser();
 }
 
-// Share Button Logic
-const shareBtn = document.getElementById('share-btn');
-if (shareBtn) {
-    shareBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        const shareText = `Collected ${score}$ in Platina Orbit! 💰 Try to beat me!`;
-        if (tg.switchInlineQuery) {
-            tg.switchInlineQuery(shareText);
-        } else {
-            // Fallback for non-TG
-            alert("Share: " + shareText);
-        }
-    });
-}
+// ---------------------------------
 // ---------------------------------
 
 // Try to autoplay music immediately (for Telegram/some browsers)

@@ -1,12 +1,12 @@
 @echo off
 title Platina Game Server & Bot
 echo Starting Backend (Bot + Database)...
-start "Platina Backend" python backend.py
+start "Platina Backend" cmd /k venv\Scripts\python backend.py
 
 timeout /t 2 >nul
 
 echo Starting Tunnel Manager...
-start "Tunnel Manager" python run_tunnel.py
+start "Tunnel Manager" cmd /k venv\Scripts\python run_tunnel.py
 
 echo.
 echo ===================================================
