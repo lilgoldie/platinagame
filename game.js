@@ -108,8 +108,10 @@ async function saveProgress() {
     } catch (e) { console.error("Save failed", e); }
 }
 
-// Initial Sync
-syncUser();
+// Initial Sync - wait for DOM to be ready
+document.addEventListener('DOMContentLoaded', () => {
+    syncUser();
+});
 
 // ---------------------------------
 // ---------------------------------
