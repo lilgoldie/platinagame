@@ -210,9 +210,21 @@ async def game_callback(callback_query: CallbackQuery):
     if callback_query.game_short_name == GAME_SHORT_NAME:
          url = get_game_url()
          imid = callback_query.inline_message_id
+         user = callback_query.from_user
+         
+         # Add parameters
+         params = []
          if imid:
+            params.append(f"imid={imid}")
+         if user:
+            params.append(f"user_id={user.id}")
+            params.append(f"first_name={user.first_name or 'Player'}")
+            params.append(f"username={user.username or 'unknown'}")
+         
+         if params:
             symbol = '&' if '?' in url else '?'
-            url += f"{symbol}imid={imid}"
+            url += symbol + '&'.join(params)
+         
          try:
             await callback_query.answer(url=url)
          except Exception as e:

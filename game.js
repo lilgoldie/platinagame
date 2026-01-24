@@ -33,7 +33,21 @@ let IMID = urlParams.get('imid'); // Telegram Game Message ID
 // Fallback: If user didn't provide API URL via link, maybe we have a hardcoded one or disable online.
 // let API_URL = "https://your-tunnel-url.trycloudflare.com"; 
 
-const tgUser = tg.initDataUnsafe?.user;
+// Get user data from URL params (since Telegram Games don't provide initData in inline mode)
+let tgUser = tg.initDataUnsafe?.user;
+if (!tgUser) {
+    const userId = urlParams.get('user_id');
+    const firstName = urlParams.get('first_name');
+    const username = urlParams.get('username');
+    if (userId) {
+        tgUser = {
+            id: parseInt(userId),
+            first_name: decodeURIComponent(firstName || 'Player'),
+            username: decodeURIComponent(username || 'unknown')
+        };
+    }
+}
+
 const bestScoreEl = document.getElementById('best-score');
 
 async function syncUser() {
