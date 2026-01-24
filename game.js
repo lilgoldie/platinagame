@@ -101,11 +101,114 @@ playBtn.addEventListener('click', (e) => {
     startGame();
 });
 
+// Locations System
+const locationsData = {
+    'liga': {
+        id: 'liga',
+        name: 'LIGA',
+        price: 0,
+        trackUrl: 'liga.mp3',
+        bossImg: 'liga_boss.png',
+        className: ''
+    },
+    'matrix': {
+        id: 'matrix',
+        name: 'MATRIX',
+        price: 20000,
+        trackUrl: 'matrix_music.mp3',
+        bossImg: 'matrix_boss.png', // or goblin.png if preferred for matrix? User said "old photo" = matrix_boss usually
+        className: 'night-mode'
+    }
+};
+
+let purchasedLocs = JSON.parse(localStorage.getItem('platinaPurchasedLocs')) || ['liga'];
+let selectedLocKey = localStorage.getItem('platinaSelectedLoc') || 'liga';
+
+const locationsScreen = document.getElementById('locations-screen');
+const locationsList = document.getElementById('locations-list');
+const backToMenuBtn = document.getElementById('back-to-menu-btn');
+
 locationsBtn.addEventListener('click', (e) => {
     e.stopPropagation();
-    // TODO: Add locations functionality
-    alert('Locations feature coming soon!');
+    renderLocations();
+    startScreen.classList.add('hidden');
+    locationsScreen.classList.remove('hidden');
 });
+
+backToMenuBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    locationsScreen.classList.add('hidden');
+    startScreen.classList.remove('hidden');
+});
+
+function renderLocations() {
+    locationsList.innerHTML = '';
+
+    Object.values(locationsData).forEach(loc => {
+        const isPurchased = purchasedLocs.includes(loc.id);
+        const isSelected = selectedLocKey === loc.id;
+
+        const card = document.createElement('div');
+        card.className = `location-card ${isSelected ? 'selected' : ''}`;
+
+        let btnHtml = '';
+        if (isSelected) {
+            btnHtml = `<button class="loc-btn" style="background: #4caf50; color: #fff;">SELECTED</button>`;
+        } else if (isPurchased) {
+            btnHtml = `<button class="loc-btn" style="background: #03dac6;" onclick="window.selectLocation('${loc.id}')">SELECT</button>`;
+        } else {
+            btnHtml = `<button class="loc-btn" style="background: #cf6679;" onclick="window.buyLocation('${loc.id}')">BUY</button>`;
+        }
+
+        card.innerHTML = `
+            <img src="${loc.bossImg}" class="location-icon" alt="${loc.name}">
+            <div class="loc-name">${loc.name}</div>
+            <div class="loc-price">${loc.price === 0 ? 'FREE' : loc.price + '$'}</div>
+            ${btnHtml}
+        `;
+
+        // Make whole card clickable for select if purchased
+        if (isPurchased && !isSelected) {
+            card.onclick = () => window.selectLocation(loc.id);
+        }
+
+        locationsList.appendChild(card);
+    });
+}
+
+// Global scope for onclick
+window.selectLocation = (id) => {
+    selectedLocKey = id;
+    localStorage.setItem('platinaSelectedLoc', id);
+    if (tg.HapticFeedback) tg.HapticFeedback.selectionChanged();
+    renderLocations();
+};
+
+window.buyLocation = (id) => {
+    const loc = locationsData[id];
+    if (totalBalance >= loc.price) {
+        // Buy
+        totalBalance -= loc.price;
+        purchasedLocs.push(id);
+
+        // Save
+        localStorage.setItem('platinaBalance', totalBalance);
+        localStorage.setItem('platinaPurchasedLocs', JSON.stringify(purchasedLocs));
+
+        // Update UI
+        totalBalanceEl.innerText = totalBalance;
+        balanceEl.innerText = `💰 ${totalBalance}`;
+
+        if (tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
+
+        // Auto select
+        window.selectLocation(id);
+    } else {
+        // No money
+        if (tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('error');
+        alert(`Need ${loc.price}$! You have ${totalBalance}$`);
+    }
+};
 
 restartBtn.addEventListener('click', (e) => {
     e.stopPropagation();
@@ -179,8 +282,34 @@ document.body.addEventListener('click', () => {
 }, { once: true }); // Run only once
 
 function startGame() {
-    // Load audio on first interaction
+    // Load audio on first interaction (if not loaded)
     loadAudio();
+
+    // SETUP LOCATION
+    const loc = locationsData[selectedLocKey];
+
+    // 1. Set Boss Image
+    document.getElementById('center-base').style.backgroundImage = `url('${loc.bossImg}')`;
+
+    // 2. Set Background
+    if (loc.className === 'night-mode') {
+        gameContainer.classList.add('night-mode');
+    } else {
+        gameContainer.classList.remove('night-mode');
+    }
+
+    // 3. Set Music Track
+    // We update track1 to point to the selected location's track
+    if (track1) {
+        track1.pause();
+        track1 = new Audio(loc.trackUrl);
+        track1.loop = true;
+        track1.volume = 0.5;
+    } else {
+        track1 = new Audio(loc.trackUrl);
+        track1.loop = true;
+        track1.volume = 0.5;
+    }
 
     isPlaying = true;
     score = 0;
@@ -201,7 +330,7 @@ function startGame() {
 
     startScreen.classList.add('hidden');
     gameOverScreen.classList.add('hidden');
-    gameContainer.classList.remove('night-mode');
+    // gameContainer.classList.remove('night-mode'); // REMOVED - handled by location logic above
 
     // Show player and game balance
     player.classList.remove('hidden');
@@ -211,7 +340,7 @@ function startGame() {
     if (bgVideo) bgVideo.style.display = 'none';
 
     // Start Music
-    track2.pause(); track2.currentTime = 0;
+    // track2.pause(); track2.currentTime = 0;
     playMusic(track1);
 
     // Spawn loops
@@ -389,20 +518,13 @@ function gameLoop() {
         balanceEl.innerText = `💰 ${totalBalance}`;
         localStorage.setItem('platinaBalance', totalBalance);
 
-        // Background change check (LEVEL 2 starts at 500)
+        // Background change check REMOVED (Legacy Level 2 logic)
+        // Now handled by selected Location
+        /*
         if (score >= 500) {
             gameContainer.classList.add('night-mode');
-
-            // Switch music if not already playing track2
-            if (track2.paused) {
-                // Crossfade or hard switch
-                track1.pause();
-                track2.currentTime = 0;
-                track2.play().catch(e => console.log(e));
-            }
-        } else {
-            gameContainer.classList.remove('night-mode');
-        }
+            // ...
+        } */
 
         updateLevel(); // Ramp up difficulty
 

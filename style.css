@@ -302,3 +302,88 @@ button:active {
     animation: float-glow 3s ease-in-out infinite;
     object-fit: contain;
 }
+
+/* Locations Screen */
+#locations-screen {
+    background: rgba(0, 0, 0, 0.95);
+    padding: 30px;
+    border-radius: 20px;
+    text-align: center;
+    backdrop-filter: blur(10px);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    position: absolute;
+    /* Поверх всего */
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 90%;
+    max-width: 400px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    z-index: 50;
+}
+
+#locations-screen.hidden {
+    display: none !important;
+}
+
+#locations-list {
+    display: flex;
+    gap: 15px;
+    width: 100%;
+    justify-content: center;
+    margin-bottom: 10px;
+}
+
+.location-card {
+    background: rgba(30, 30, 30, 0.8);
+    border: 2px solid #444;
+    border-radius: 15px;
+    padding: 15px;
+    width: 48%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.location-card:hover {
+    transform: translateY(-5px);
+}
+
+.location-card.selected {
+    border-color: #bb86fc;
+    box-shadow: 0 0 15px rgba(187, 134, 252, 0.3);
+}
+
+.location-icon {
+    width: 60px;
+    height: 60px;
+    border-radius: 50%;
+    object-fit: cover;
+    margin-bottom: 10px;
+    border: 2px solid #fff;
+    background: #000;
+}
+
+.loc-price {
+    color: #ffd700;
+    font-weight: bold;
+    font-size: 0.9rem;
+    margin-bottom: 5px;
+}
+
+.loc-btn {
+    padding: 8px 0;
+    font-size: 0.9rem;
+    width: 100%;
+    margin-top: 5px;
+}
+
+.loc-name {
+    font-weight: bold;
+    font-size: 1.1rem;
+    color: #fff;
+}
