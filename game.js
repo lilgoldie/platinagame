@@ -288,7 +288,7 @@ const locationsData = {
         name: 'Время на веселье',
         price: 100000,
         trackUrl: 'fun.mp3',
-        bossImg: 'fun_time_real.png',
+        bossImg: 'forfun.png',
         bgImg: '', // Pure black background
         bulletType: 'fireball',
         centerWidth: 200,
@@ -985,4 +985,5 @@ function returnToMenu() {
 
     // Update menu balance
     totalBalanceEl.innerText = totalBalance;
+}
 }
