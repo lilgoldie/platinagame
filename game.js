@@ -105,7 +105,7 @@ playBtn.addEventListener('click', (e) => {
 const locationsData = {
     'liga': {
         id: 'liga',
-        name: 'LIGA',
+        name: 'liga la sosa',
         price: 0,
         trackUrl: 'liga.mp3',
         bossImg: 'liga_boss.png',
@@ -113,7 +113,7 @@ const locationsData = {
     },
     'matrix': {
         id: 'matrix',
-        name: 'MATRIX',
+        name: 'НЕО',
         price: 20000,
         trackUrl: 'matrix_music.mp3',
         bossImg: 'matrix_boss.png', // or goblin.png if preferred for matrix? User said "old photo" = matrix_boss usually
@@ -127,10 +127,14 @@ let selectedLocKey = localStorage.getItem('platinaSelectedLoc') || 'liga';
 const locationsScreen = document.getElementById('locations-screen');
 const locationsList = document.getElementById('locations-list');
 const backToMenuBtn = document.getElementById('back-to-menu-btn');
+const locBalanceEl = document.getElementById('loc-balance');
 
 locationsBtn.addEventListener('click', (e) => {
     e.stopPropagation();
     renderLocations();
+    // Update balance in locations menu
+    if (locBalanceEl) locBalanceEl.innerText = `💰 ${totalBalance}`;
+
     startScreen.classList.add('hidden');
     locationsScreen.classList.remove('hidden');
 });
@@ -153,17 +157,21 @@ function renderLocations() {
 
         let btnHtml = '';
         if (isSelected) {
-            btnHtml = `<button class="loc-btn" style="background: #4caf50; color: #fff;">SELECTED</button>`;
+            btnHtml = `<button class="loc-btn" style="background: #4caf50; color: #fff; cursor: default;">SELECTED</button>`;
         } else if (isPurchased) {
-            btnHtml = `<button class="loc-btn" style="background: #03dac6;" onclick="window.selectLocation('${loc.id}')">SELECT</button>`;
+            // Prevent event bubbling just in case, but onclick handles card click
+            btnHtml = `<button class="loc-btn" style="background: #03dac6;" onclick="event.stopPropagation(); window.selectLocation('${loc.id}')">SELECT</button>`;
         } else {
-            btnHtml = `<button class="loc-btn" style="background: #cf6679;" onclick="window.buyLocation('${loc.id}')">BUY</button>`;
+            btnHtml = `<button class="loc-btn" style="background: #cf6679;" onclick="event.stopPropagation(); window.buyLocation('${loc.id}')">BUY</button>`;
         }
 
+        // New horizontal structure
         card.innerHTML = `
             <img src="${loc.bossImg}" class="location-icon" alt="${loc.name}">
-            <div class="loc-name">${loc.name}</div>
-            <div class="loc-price">${loc.price === 0 ? 'FREE' : loc.price + '$'}</div>
+            <div class="loc-info">
+                <div class="loc-name">${loc.name}</div>
+                <div class="loc-price">${loc.price === 0 ? 'FREE' : loc.price + '$'}</div>
+            </div>
             ${btnHtml}
         `;
 
@@ -198,6 +206,7 @@ window.buyLocation = (id) => {
         // Update UI
         totalBalanceEl.innerText = totalBalance;
         balanceEl.innerText = `💰 ${totalBalance}`;
+        if (locBalanceEl) locBalanceEl.innerText = `💰 ${totalBalance}`; // Update menu balance
 
         if (tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
 
