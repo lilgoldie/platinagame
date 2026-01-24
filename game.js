@@ -986,4 +986,3 @@ function returnToMenu() {
     // Update menu balance
     totalBalanceEl.innerText = totalBalance;
 }
-}
