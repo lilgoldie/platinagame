@@ -5,12 +5,25 @@ import asyncio
 from aiogram import Bot, Dispatcher, types, Router
 from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton, InlineQueryResultGame, InlineQueryResultArticle, InputTextMessageContent
 from aiogram.filters import Command
-from aiohttp import web
+import os
 
 # --- CONFIG ---
-TOKEN = "YOUR_BOT_TOKEN_HERE" # ВСТАВЬ ТОКЕН СЮДА
-GAME_SHORT_NAME = "orbit" # Имя игры, которое ты создал в BotFather через /newgame (или мы используем просто кнопку)
-GAME_URL = "https://lilgoldie.github.io/platinagame/" # Твоя ссылка
+def load_env():
+    # Simple manual .env loader to avoid dependencies
+    try:
+        with open('.env') as f:
+            for line in f:
+                if '=' in line and not line.startswith('#'):
+                    key, value = line.strip().split('=', 1)
+                    os.environ[key] = value
+    except FileNotFoundError:
+        pass
+
+load_env()
+
+TOKEN = os.getenv("BOT_TOKEN", "YOUR_BOT_TOKEN_HERE") 
+GAME_SHORT_NAME = os.getenv("GAME_SHORT_NAME", "orbit")
+GAME_URL = "https://lilgoldie.github.io/platinagame/"
 
 # Если ты не создавал игру через /newgame, мы будем использовать просто WebApp кнопку, это проще.
 USE_NATIVE_GAME = False 
