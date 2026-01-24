@@ -219,6 +219,12 @@ window.buyLocation = (id) => {
     }
 };
 
+window.closeLocationsMenu = () => {
+    locationsScreen.classList.add('hidden');
+    startScreen.classList.remove('hidden');
+    // Hide balance in loc menu just in case
+};
+
 restartBtn.addEventListener('click', (e) => {
     e.stopPropagation();
     startGame();
