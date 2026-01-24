@@ -107,27 +107,26 @@ async def handle_save_score(request):
         message_id = data.get('message_id')
 
         if not user_id: return web.json_response({'status': 'error'}, status=400)
-            
+        
+        print(f"DEBUG: Saving score for user {user_id}: score={score}, balance={balance}")
         new_best, is_record = update_player(user_id, username, first_name, score, balance)
+        print(f"DEBUG: Saved! New best: {new_best}, Is record: {is_record}")
         
         if bot_instance:
-            # 1. Update TG Score Table
-            if score > 0: 
+            # 1. Update TG Score Table (optional, may fail for inline games)
+            if score > 0 and inline_message_id: 
                 try:
-                    if inline_message_id:
-                        await bot_instance.set_game_score(user_id=user_id, score=new_best, inline_message_id=inline_message_id, force=True)
-                        print(f"DEBUG: Score set via Inline ID: {inline_message_id}")
-                    elif chat_id and message_id:
-                        await bot_instance.set_game_score(user_id=user_id, score=new_best, chat_id=chat_id, message_id=message_id, force=True)
-                        print(f"DEBUG: Score set via Chat/Msg ID")
+                    await bot_instance.set_game_score(user_id=user_id, score=new_best, inline_message_id=inline_message_id, force=True)
+                    print(f"DEBUG: Score set in Telegram leaderboard")
                 except Exception as e:
-                    print(f"ERROR setting game score: {e}")
+                    print(f"Note: Could not update Telegram leaderboard (this is OK): {e}")
             
             # 2. Send DM if Record (ONLY if score > 0)
             if is_record and score > 0:
                 try:
                     msg_text = f"🏆 <b>NEW RECORD!</b>\n\nCongratulations, {first_name}!\nYou scored: <b>{new_best}</b> points in Platina Orbit! 🚀"
                     await bot_instance.send_message(user_id, msg_text, parse_mode="HTML")
+                    print(f"DEBUG: Record notification sent to user {user_id}")
                 except Exception as e:
                     print(f"Could not send DM to {user_id}: {e}")
 

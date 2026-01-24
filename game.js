@@ -120,6 +120,9 @@ async function saveProgress() {
                 inline_message_id: IMID
             })
         });
+
+        // Reload user data to update best score display
+        await syncUser();
     } catch (e) { console.error("Save failed", e); }
 }
 
