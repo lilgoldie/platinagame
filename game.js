@@ -38,40 +38,49 @@ const bestScoreEl = document.getElementById('best-score');
 
 async function syncUser() {
     if (!API_URL || !tgUser) {
-        const dbg = document.getElementById('debug-status');
-        if (dbg) {
-            if (!API_URL) dbg.innerText = "⚠️ Offline (No API)";
-            else if (!tgUser) dbg.innerText = "⚠️ No User Data";
-        }
+        // ... (existing code)
         return;
     }
 
+    const dbg = document.getElementById('debug-status');
+    if (dbg) dbg.innerText = "Check 2: Fetching data...";
+
     try {
         const res = await fetch(`${API_URL}/api/load?id=${tgUser.id}`, { cache: "no-store" });
+        if (dbg) dbg.innerText = "Check 3: Response received...";
+
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
         const data = await res.json();
+        if (dbg) dbg.innerText = "Check 4: JSON parsed";
+
         if (data) {
             // Update local state from server
+            // ... (existing logic)
             totalBalance = data.balance || totalBalance;
             let bestScore = data.best_score || 0;
 
             // Update UI
+            // ...
             totalBalanceEl.innerText = totalBalance;
             balanceEl.innerText = `💰 ${totalBalance}`;
             if (bestScoreEl) bestScoreEl.innerText = `BEST: ${bestScore}`;
 
             // Debug: Success
-            const dbg = document.getElementById('debug-status');
-            if (dbg) dbg.innerText = "✅ Online";
-            if (dbg) dbg.style.color = "#00ff00";
+            if (dbg) {
+                dbg.innerText = "✅ Online";
+                dbg.style.color = "#00ff00";
+            }
 
             // Update storage to keep in sync
             if (tgUser) localStorage.setItem(`platinaBalance_${tgUser.id}`, totalBalance);
         }
     } catch (e) {
         console.error("Sync load failed", e);
-        const dbg = document.getElementById('debug-status');
-        if (dbg) dbg.innerText = "❌ Connection Failed";
-        if (dbg) dbg.style.color = "#ff0000";
+        if (dbg) {
+            dbg.innerText = `❌ Error: ${e.message}`;
+            dbg.style.color = "#ff0000";
+        }
     }
 }
 
