@@ -37,6 +37,7 @@ const tgUser = tg.initDataUnsafe?.user;
 const bestScoreEl = document.getElementById('best-score');
 
 async function syncUser() {
+    console.log("DEBUG: syncUser called", { API_URL, tgUser });
     if (!API_URL || !tgUser) {
         const dbg = document.getElementById('debug-status');
         if (dbg) {
