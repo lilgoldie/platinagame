@@ -1,5 +1,9 @@
 const tg = window.Telegram.WebApp;
 tg.expand();
+try {
+    tg.MainButton.hide();
+    tg.disableClosingConfirmation();
+} catch (e) { }
 tg.ready();
 
 // Audio State (Global)
