@@ -288,11 +288,11 @@ const locationsData = {
         name: 'Время на веселье',
         price: 100000,
         trackUrl: 'fun.mp3',
-        bossImg: 'fun_time_center.png',
-        bgImg: 'fun_time_center.png', // Dark background implied by image or overlay
+        bossImg: 'fun_time_center.png', // Icon for menu
+        bgImg: 'fun_time_bg.png', // Full background
         bulletType: 'fireball',
-        scaleX: 1.4, // Oval width
-        scaleY: 0.7, // Oval height
+        scaleX: 0.75,
+        scaleY: 1.35,
         speedMultiplier: 1.5
     }
 };
@@ -623,7 +623,13 @@ function startGame() {
     const loc = locationsData[selectedLocKey];
 
     // 1. Set Boss Image
-    document.getElementById('center-base').style.backgroundImage = `url('${loc.bossImg}')`;
+    const centerBase = document.getElementById('center-base');
+    if (loc.bossImg && loc.id !== 'fun_time') {
+        centerBase.style.backgroundImage = `url('${loc.bossImg}')`;
+        centerBase.style.display = 'block';
+    } else {
+        centerBase.style.display = 'none';
+    }
 
     // 2. Set Background Image (Game Mode)
     // We set it on game-container directly
@@ -813,6 +819,12 @@ function gameLoop() {
         b.y += b.vy;
         b.el.style.left = `${b.x}px`;
         b.el.style.top = `${b.y}px`;
+
+        if (b.el.classList.contains('fireball')) {
+            const angle = Math.atan2(b.vy, b.vx);
+            // Align tail (sharp corner) backwards
+            b.el.style.transform = `translate(-50%, -50%) rotate(${angle + 2.356}rad)`;
+        }
 
         // Remove if off screen
         const dist = Math.hypot(b.x - centerX, b.y - centerY);
