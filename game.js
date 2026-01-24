@@ -604,6 +604,9 @@ function startGame() {
     // Load audio on first interaction (if not loaded)
     loadAudio();
 
+    // Ensure player skin is up to date
+    updateMenuAvatar();
+
     // SETUP LOCATION
     const loc = locationsData[selectedLocKey];
 
