@@ -27,6 +27,7 @@ try {
 
 const player = document.getElementById('player');
 const gameContainer = document.getElementById('game-container');
+const bgVideo = document.getElementById('bg-video'); // Video background
 const scoreEl = document.getElementById('score');
 const startScreen = document.getElementById('start-screen');
 const gameOverScreen = document.getElementById('game-over-screen');
@@ -205,6 +206,9 @@ function startGame() {
     // Show player and game balance
     player.classList.remove('hidden');
     balanceEl.classList.remove('hidden');
+
+    // Hide Menu Video (show game background)
+    if (bgVideo) bgVideo.style.display = 'none';
 
     // Start Music
     track2.pause(); track2.currentTime = 0;
@@ -444,6 +448,9 @@ function returnToMenu() {
     gameOverScreen.classList.add('hidden');
     startScreen.classList.remove('hidden');
     gameContainer.classList.remove('night-mode');
+
+    // Show Menu Video
+    if (bgVideo) bgVideo.style.display = 'block';
 
     // Hide player and balance
     player.classList.add('hidden');
