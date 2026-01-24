@@ -32,6 +32,7 @@
             <div id="menu-buttons">
                 <button id="play-btn">PLAY</button>
                 <button id="locations-btn">LOCATIONS</button>
+                <button id="skins-btn">SKINS</button>
             </div>
         </div>
 
@@ -43,6 +44,28 @@
                 <!-- Cards injected by JS -->
             </div>
             <button id="back-to-menu-btn" onclick="closeLocationsMenu()"
+                style="background: #cf6679; margin-top: 20px; cursor: pointer; position: relative; z-index: 100; padding: 10px 30px; border-radius: 10px; border: none; font-weight: bold;">BACK</button>
+        </div>
+
+        <div id="skins-screen" class="hidden">
+            <h2>SKINS</h2>
+            <div id="skin-balance" style="color: #bb86fc; font-weight: bold; margin-bottom: 10px; font-size: 1.2em;">💰
+                0</div>
+
+            <div class="skin-carousel-container"
+                style="display: flex; align-items: center; justify-content: center; gap: 20px; width: 100%;">
+                <button id="prev-skin-btn" class="nav-arrow"
+                    style="background: transparent; font-size: 2rem; color: #bb86fc; padding: 10px;">◀</button>
+
+                <div id="current-skin-card" style="width: 200px; text-align: center;">
+                    <!-- Injected by JS -->
+                </div>
+
+                <button id="next-skin-btn" class="nav-arrow"
+                    style="background: transparent; font-size: 2rem; color: #bb86fc; padding: 10px;">▶</button>
+            </div>
+
+            <button id="back-from-skins-btn" onclick="closeSkinsMenu()"
                 style="background: #cf6679; margin-top: 20px; cursor: pointer; position: relative; z-index: 100; padding: 10px 30px; border-radius: 10px; border: none; font-weight: bold;">BACK</button>
         </div>
 

@@ -398,6 +398,137 @@ window.closeLocationsMenu = () => {
     // Hide balance in loc menu just in case
 };
 
+// --- SKINS SYSTEM ---
+const skinsData = [
+    { id: 'skin_default', name: 'Basic', price: 0, img: '1769085933769.png' },
+    { id: 'skin_goblin', name: 'Goblin', price: 100000, img: 'skin_goblin.png' },
+    { id: 'skin_cyborg', name: 'Cyborg', price: 200000, img: 'cyborg.png' },
+    { id: 'skin_neo', name: 'Neo', price: 1000000, img: 'skin_neo.png' }
+];
+
+let selectedSkinKey = localStorage.getItem('platinaSelectedSkin') || 'skin_default';
+// Ensure default skin is owned (add to inventory if missing)
+if (!purchasedLocs.includes('skin_default')) {
+    purchasedLocs.push('skin_default');
+    localStorage.setItem('platinaPurchasedLocs', JSON.stringify(purchasedLocs));
+}
+
+const skinsBtn = document.getElementById('skins-btn');
+const skinsScreen = document.getElementById('skins-screen');
+const skinBalanceEl = document.getElementById('skin-balance');
+const prevSkinBtn = document.getElementById('prev-skin-btn');
+const nextSkinBtn = document.getElementById('next-skin-btn');
+const currentSkinCard = document.getElementById('current-skin-card');
+
+let currentSkinIndex = 0;
+
+function updateMenuAvatar() {
+    const avatar = document.getElementById('menu-avatar');
+    if (avatar) {
+        const skin = skinsData.find(s => s.id === selectedSkinKey) || skinsData[0];
+        avatar.src = skin.img;
+
+        // Also update in-game player
+        if (player) player.style.backgroundImage = `url('${skin.img}')`;
+    }
+}
+// Call immediately to set initial avatar
+updateMenuAvatar();
+
+function renderSkinCard() {
+    const skin = skinsData[currentSkinIndex];
+    const isPurchased = purchasedLocs.includes(skin.id);
+    const isSelected = selectedSkinKey === skin.id;
+
+    let btnHtml = '';
+    let priceHtml = '';
+
+    if (isSelected) {
+        btnHtml = `<button class="loc-btn" style="background: #4caf50; color: #fff; cursor: default;">SELECTED</button>`;
+        priceHtml = '<div class="skin-price" style="color: #4caf50; opacity: 0.7;">OWNED</div>';
+    } else if (isPurchased) {
+        btnHtml = `<button class="loc-btn" style="background: #bb86fc;" onclick="event.stopPropagation(); window.selectSkin('${skin.id}')">SELECT</button>`;
+        priceHtml = '<div class="skin-price" style="color: #bb86fc; opacity: 0.7;">OWNED</div>';
+    } else {
+        btnHtml = `<button class="loc-btn" style="background: #cf6679;" onclick="event.stopPropagation(); window.buySkin('${skin.id}')">BUY</button>`;
+        priceHtml = `<div class="skin-price">${skin.price.toLocaleString()}$</div>`;
+    }
+
+    currentSkinCard.innerHTML = `
+        <img src="${skin.img}" class="skin-preview" alt="${skin.name}">
+        <div class="skin-name">${skin.name}</div>
+        ${priceHtml}
+        ${btnHtml}
+    `;
+}
+
+if (skinsBtn) {
+    skinsBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        startScreen.classList.add('hidden');
+        skinsScreen.classList.remove('hidden');
+        if (skinBalanceEl) skinBalanceEl.innerText = `💰 ${totalBalance}`;
+        renderSkinCard();
+    });
+}
+
+if (prevSkinBtn) {
+    prevSkinBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        currentSkinIndex--;
+        if (currentSkinIndex < 0) currentSkinIndex = skinsData.length - 1;
+        renderSkinCard();
+    });
+}
+
+if (nextSkinBtn) {
+    nextSkinBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        currentSkinIndex++;
+        if (currentSkinIndex >= skinsData.length) currentSkinIndex = 0;
+        renderSkinCard();
+    });
+}
+
+window.closeSkinsMenu = () => {
+    skinsScreen.classList.add('hidden');
+    startScreen.classList.remove('hidden');
+};
+
+window.buySkin = (id) => {
+    const skin = skinsData.find(s => s.id === id);
+    if (totalBalance >= skin.price) {
+        totalBalance -= skin.price;
+        purchasedLocs.push(id);
+
+        // Save
+        if (tgUser) localStorage.setItem(`platinaBalance_${tgUser.id}`, totalBalance);
+        localStorage.setItem('platinaPurchasedLocs', JSON.stringify(purchasedLocs));
+
+        // UI
+        totalBalanceEl.innerText = totalBalance;
+        balanceEl.innerText = `💰 ${totalBalance}`;
+        if (skinBalanceEl) skinBalanceEl.innerText = `💰 ${totalBalance}`;
+
+        saveProgress();
+        if (tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
+
+        renderSkinCard();
+    } else {
+        if (tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('error');
+        alert(`Need ${skin.price}$!`);
+    }
+};
+
+window.selectSkin = (id) => {
+    selectedSkinKey = id;
+    localStorage.setItem('platinaSelectedSkin', id);
+    if (tg.HapticFeedback) tg.HapticFeedback.selectionChanged();
+    updateMenuAvatar();
+    renderSkinCard();
+};
+
+
 restartBtn.addEventListener('click', (e) => {
     e.stopPropagation();
     startGame();

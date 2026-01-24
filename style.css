@@ -436,18 +436,18 @@ button:active {
 
 /* Button Fixes */
 #locations-screen,
-#locations-list {
+#locations-list,
+#skins-screen {
     pointer-events: auto;
 }
 
 #locations-screen button,
+#skins-screen button,
 .loc-btn {
     pointer-events: auto !important;
-    /* Ensure clickable */
     cursor: pointer !important;
     position: relative;
     z-index: 200;
-    /* Above card bg */
 }
 
 /* Locations List CSS updates */
@@ -456,4 +456,64 @@ button:active {
     font-size: 1.1rem;
     color: #fff;
     text-align: left;
+}
+
+/* Skins Screen specific */
+#skins-screen {
+    background: rgba(0, 0, 0, 0.95);
+    padding: 30px;
+    border-radius: 20px;
+    text-align: center;
+    backdrop-filter: blur(10px);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 90%;
+    max-width: 400px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    z-index: 50;
+}
+
+#skins-screen.hidden {
+    display: none !important;
+}
+
+#skins-btn {
+    background: #bb86fc;
+    /* Purple */
+}
+
+.skin-preview {
+    width: 120px;
+    height: 120px;
+    object-fit: contain;
+    filter: drop-shadow(0 0 15px rgba(255, 255, 255, 0.2));
+    margin-bottom: 10px;
+}
+
+.skin-name {
+    font-size: 1.5rem;
+    font-weight: bold;
+    color: #fff;
+    margin-bottom: 5px;
+}
+
+.skin-price {
+    font-size: 1.2rem;
+    color: #ffd700;
+    font-weight: bold;
+    margin-bottom: 15px;
+}
+
+.nav-arrow {
+    cursor: pointer;
+    transition: transform 0.2s;
+}
+
+.nav-arrow:active {
+    transform: scale(0.8);
 }
