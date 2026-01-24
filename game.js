@@ -99,13 +99,20 @@ let currentSpawnRate = BULLET_SPAWN_RATE;
 let currentLevel = 1;
 
 // Audio - Lazy loaded to prevent blocking
-let track1 = null;
-let track2 = null;
+// Audio - Lazy loaded to prevent blocking
+let track1 = null; // Game music
+let track2 = null; // Night mode music
+let trackMenu = null; // Menu music (Aston)
 let audioLoaded = false;
 
 function loadAudio() {
     if (audioLoaded) return;
     audioLoaded = true;
+
+    trackMenu = new Audio('aston.mp3');
+    trackMenu.loop = true;
+    trackMenu.volume = 0.5;
+    trackMenu.preload = 'auto';
 
     track1 = new Audio('liga.mp3');
     track1.loop = true;
@@ -121,19 +128,35 @@ function loadAudio() {
 function playMusic(track) {
     if (!track) return;
 
-    // Stop all first
-    if (track1) track1.pause();
-    if (track2) track2.pause();
+    // Stop all first (except the one requested if it's already playing, but simplest is stop all)
+    // Actually, pause others
+    if (track1 && track !== track1) track1.pause();
+    if (track2 && track !== track2) track2.pause();
+    if (trackMenu && track !== trackMenu) trackMenu.pause();
 
     // Play requested
-    track.currentTime = 0;
-    track.play().catch(e => console.log("Audio play failed", e));
+    // If it's already playing, leave it? Or restart? Use currentTime=0 to restart loop or just ensure playing.
+    if (track.paused) {
+        track.play().catch(e => console.log("Audio play failed (waiting for interaction)", e));
+    }
 }
 
 function stopMusic() {
     if (track1) track1.pause();
     if (track2) track2.pause();
+    if (trackMenu) trackMenu.pause();
 }
+
+// Initialize audio on first user interaction
+document.body.addEventListener('click', () => {
+    if (!audioLoaded) {
+        loadAudio();
+        // If we are in menu (isPlaying is false), play menu music
+        if (!isPlaying) {
+            playMusic(trackMenu);
+        }
+    }
+}, { once: true }); // Run only once
 
 function startGame() {
     // Load audio on first interaction
@@ -388,7 +411,9 @@ function returnToMenu() {
     clearInterval(bulletInterval);
     clearInterval(coinInterval);
     cancelAnimationFrame(gameLoopId);
-    stopMusic();
+
+    // Play Menu Music
+    playMusic(trackMenu);
 
     // Clear entities
     bullets.forEach(b => b.el.remove());
