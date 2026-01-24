@@ -8,6 +8,64 @@ let track2 = null; // Night mode music
 let trackMenu = null; // Menu music
 let audioLoaded = false;
 
+// --- ONLINE BACKEND INTEGRATION ---
+const urlParams = new URLSearchParams(window.location.search);
+// API URL passed via start_param or direct query needs to be handled carefully.
+// Telegram passes start_param in tg.initDataUnsafe.start_param if used.
+// But we used direct url query in the bot button example. Let's use that.
+let API_URL = urlParams.get('api');
+
+// Fallback: If user didn't provide API URL via link, maybe we have a hardcoded one or disable online.
+// let API_URL = "https://your-tunnel-url.trycloudflare.com"; 
+
+const tgUser = tg.initDataUnsafe?.user;
+
+async function syncUser() {
+    if (!API_URL || !tgUser) return;
+
+    try {
+        const res = await fetch(`${API_URL}/api/load?id=${tgUser.id}`);
+        const data = await res.json();
+        if (data) {
+            // Update local state from server
+            totalBalance = data.balance || totalBalance;
+            // Best score logic if we had one locally
+            // data.best_score...
+
+            // Update UI
+            totalBalanceEl.innerText = totalBalance;
+            balanceEl.innerText = `💰 ${totalBalance}`;
+            // Update storage to keep in sync
+            localStorage.setItem('platinaBalance', totalBalance);
+        }
+    } catch (e) { console.error("Sync load failed", e); }
+}
+
+async function saveProgress() {
+    // Saves current balance and score
+    if (!API_URL || !tgUser) return;
+
+    try {
+        await fetch(`${API_URL}/api/save`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                user_id: tgUser.id,
+                username: tgUser.username,
+                first_name: tgUser.first_name,
+                score: score, // Current run score
+                balance: totalBalance
+            })
+        });
+    } catch (e) { console.error("Save failed", e); }
+}
+
+// Initial Sync
+if (tgUser && API_URL) {
+    syncUser();
+}
+// ---------------------------------
+
 // Try to autoplay music immediately (for Telegram/some browsers)
 try {
     const tempAudio = new Audio('aston.mp3');
@@ -216,6 +274,8 @@ window.buyLocation = (id) => {
         totalBalanceEl.innerText = totalBalance;
         balanceEl.innerText = `💰 ${totalBalance}`;
         if (locBalanceEl) locBalanceEl.innerText = `💰 ${totalBalance}`; // Update menu balance
+
+        saveProgress(); // Sync new balance after purchase
 
         if (tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
 
@@ -579,6 +639,8 @@ function gameOver() {
 
     // Hide game balance, show in menu/gameover
     balanceEl.classList.add('hidden');
+
+    saveProgress(); // Submit score and balance to server
 }
 
 function returnToMenu() {
