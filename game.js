@@ -109,15 +109,23 @@ const locationsData = {
         price: 0,
         trackUrl: 'liga.mp3',
         bossImg: 'liga_boss.png',
-        className: ''
+        bgImg: 'clouds_hq.png'
     },
     'matrix': {
         id: 'matrix',
         name: 'НЕО',
         price: 20000,
         trackUrl: 'matrix_music.mp3',
-        bossImg: 'matrix_boss.png', // or goblin.png if preferred for matrix? User said "old photo" = matrix_boss usually
-        className: 'night-mode'
+        bossImg: 'matrix_boss.png',
+        bgImg: 'matrix.png'
+    },
+    'santa': {
+        id: 'santa',
+        name: 'Санта Клаус',
+        price: 50000,
+        trackUrl: 'liga.mp3', // Placeholder music
+        bossImg: 'santa_boss.png',
+        bgImg: 'santa_bg.jpg'
     }
 };
 
@@ -306,12 +314,11 @@ function startGame() {
     // 1. Set Boss Image
     document.getElementById('center-base').style.backgroundImage = `url('${loc.bossImg}')`;
 
-    // 2. Set Background
-    if (loc.className === 'night-mode') {
-        gameContainer.classList.add('night-mode');
-    } else {
-        gameContainer.classList.remove('night-mode');
-    }
+    // 2. Set Background Image (Game Mode)
+    // We set it on game-container directly
+    gameContainer.style.backgroundImage = `url('${loc.bgImg}')`;
+    gameContainer.style.backgroundSize = 'cover';
+    gameContainer.style.backgroundPosition = 'center';
 
     // 3. Set Music Track
     // We update track1 to point to the selected location's track

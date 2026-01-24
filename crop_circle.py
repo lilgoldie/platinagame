@@ -2,8 +2,8 @@ from PIL import Image, ImageDraw, ImageOps
 import os
 
 # Paths
-input_path = r"C:/Users/admin/.gemini/antigravity/brain/80b2ae66-5f4e-4ea4-a447-4c03a486155f/uploaded_image_1769261726570.png"
-output_path = r"c:/Users/admin/Desktop/ULTRASPAM/platina_game/liga_boss.png"
+input_path = r"C:/Users/admin/.gemini/antigravity/brain/80b2ae66-5f4e-4ea4-a447-4c03a486155f/uploaded_image_0_1769262923998.png"
+output_path = r"c:/Users/admin/Desktop/ULTRASPAM/platina_game/santa_boss.png"
 
 def crop_to_circle(img_path, out_path):
     try:
