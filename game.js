@@ -38,7 +38,11 @@ const bestScoreEl = document.getElementById('best-score');
 
 async function syncUser() {
     if (!API_URL || !tgUser) {
-        // ... (existing code)
+        const dbg = document.getElementById('debug-status');
+        if (dbg) {
+            if (!API_URL) dbg.innerText = "Check 1: Missing API URL";
+            else if (!tgUser) dbg.innerText = "Check 1: Missing TG User Data";
+        }
         return;
     }
 
