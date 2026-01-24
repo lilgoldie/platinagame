@@ -14,6 +14,7 @@ const urlParams = new URLSearchParams(window.location.search);
 // Telegram passes start_param in tg.initDataUnsafe.start_param if used.
 // But we used direct url query in the bot button example. Let's use that.
 let API_URL = urlParams.get('api');
+let IMID = urlParams.get('imid'); // Telegram Game Message ID
 
 // Fallback: If user didn't provide API URL via link, maybe we have a hardcoded one or disable online.
 // let API_URL = "https://your-tunnel-url.trycloudflare.com"; 
@@ -54,7 +55,8 @@ async function saveProgress() {
                 username: tgUser.username,
                 first_name: tgUser.first_name,
                 score: score, // Current run score
-                balance: totalBalance
+                balance: totalBalance,
+                inline_message_id: IMID
             })
         });
     } catch (e) { console.error("Save failed", e); }
@@ -63,6 +65,21 @@ async function saveProgress() {
 // Initial Sync
 if (tgUser && API_URL) {
     syncUser();
+}
+
+// Share Button Logic
+const shareBtn = document.getElementById('share-btn');
+if (shareBtn) {
+    shareBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const shareText = `Collected ${score}$ in Platina Orbit! 💰 Try to beat me!`;
+        if (tg.switchInlineQuery) {
+            tg.switchInlineQuery(shareText);
+        } else {
+            // Fallback for non-TG
+            alert("Share: " + shareText);
+        }
+    });
 }
 // ---------------------------------
 

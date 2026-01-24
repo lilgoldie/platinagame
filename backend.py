@@ -1,32 +1,31 @@
+import os
 import logging
 import sqlite3
 import json
 import asyncio
-from aiogram import Bot, Dispatcher, types, Router
-from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton, InlineQueryResultGame, InlineQueryResultArticle, InputTextMessageContent
-from aiogram.filters import Command
-import os
+from aiogram import Bot, Dispatcher, types, Router, F
+from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton, InlineQueryResultGame, CallbackQuery
+from aiohttp import web
+import aiohttp_cors
+
+# Logging
+logging.basicConfig(level=logging.INFO)
 
 # --- CONFIG ---
 def load_env():
-    # Simple manual .env loader to avoid dependencies
     try:
         with open('.env') as f:
             for line in f:
                 if '=' in line and not line.startswith('#'):
                     key, value = line.strip().split('=', 1)
                     os.environ[key] = value
-    except FileNotFoundError:
-        pass
+    except FileNotFoundError: pass
 
 load_env()
 
-TOKEN = os.getenv("BOT_TOKEN", "YOUR_BOT_TOKEN_HERE") 
-GAME_SHORT_NAME = os.getenv("GAME_SHORT_NAME", "orbit")
-GAME_URL = "https://lilgoldie.github.io/platinagame/"
-
-# Если ты не создавал игру через /newgame, мы будем использовать просто WebApp кнопку, это проще.
-USE_NATIVE_GAME = False 
+TOKEN = os.getenv("BOT_TOKEN", "")
+GAME_SHORT_NAME = os.getenv("GAME_SHORT_NAME", "orbit") 
+DEFAULT_GAME_URL = "https://lilgoldie.github.io/platinagame/"
 
 # --- DATABASE ---
 def init_db():
@@ -40,21 +39,15 @@ def init_db():
 def update_player(user_id, username, first_name, score, balance):
     conn = sqlite3.connect('players.db')
     c = conn.cursor()
-    # Check existing
     c.execute("SELECT best_score, balance FROM players WHERE id=?", (user_id,))
     row = c.fetchone()
     
     current_best = 0
-    current_balance = 0
     if row:
         current_best = row[0]
-        current_balance = row[1]
     
-    # Logic: Score updates only if higher. Balance updates always (add diff? no, JS sends total).
-    # Wait, simple logic: Update best score if new is higher. Update balance to latest.
-    
+    # We only update DB score if it's higher. But for game logic, we might need to know if it's high score.
     new_best = max(current_best, score)
-    # Balance handling: Ideally server calculates, but for now trust client
     
     if row:
         c.execute("UPDATE players SET username=?, first_name=?, best_score=?, balance=? WHERE id=?", 
@@ -67,129 +60,135 @@ def update_player(user_id, username, first_name, score, balance):
     conn.close()
     return new_best
 
-def get_leaderboard():
-    conn = sqlite3.connect('players.db')
-    c = conn.cursor()
-    c.execute("SELECT first_name, best_score FROM players ORDER BY best_score DESC LIMIT 10")
-    rows = c.fetchall()
-    conn.close()
-    return rows
+# --- HELPER: Get dynamic URL ---
+def get_game_url():
+    tunnel_url = None
+    if os.path.exists("tunnel_url.txt"):
+        try:
+            with open("tunnel_url.txt", "r") as f:
+                tunnel_url = f.read().strip()
+        except: pass
+    
+    base_url = DEFAULT_GAME_URL
+    if tunnel_url:
+        return f"{base_url}?api={tunnel_url}"
+    return base_url
 
-# --- API SERVER (For Game JS) ---
+# --- API SERVER ---
+bot_instance = None # Will set in main
+
 async def handle_save_score(request):
     try:
         data = await request.json()
-        # Validate data
         user_id = data.get('user_id')
-        score = data.get('score')
-        balance = data.get('balance')
+        score = int(data.get('score', 0))
+        balance = int(data.get('balance', 0))
         username = data.get('username', 'Unknown')
         first_name = data.get('first_name', 'Player')
         
-        if not user_id:
-            return web.json_response({'status': 'error', 'message': 'No user_id'}, status=400)
+        # Additional params for setGameScore
+        inline_message_id = data.get('inline_message_id')
+        chat_id = data.get('chat_id')
+        message_id = data.get('message_id')
+
+        if not user_id: return web.json_response({'status': 'error'}, status=400)
             
-        new_best = update_player(user_id, username, first_name, int(score), int(balance))
+        new_best = update_player(user_id, username, first_name, score, balance)
         
-        # Optional: Send SetGameScore to Telegram if using Native Game
-        # await bot.set_game_score(user_id, new_best, chat_id=..., message_id=...) 
-        
+        # Set Score in Telegram
+        # Only set if score > 0. TG updates table automatically.
+        if bot_instance and (score > 0): 
+            try:
+                if inline_message_id:
+                    await bot_instance.set_game_score(user_id=user_id, score=new_best, inline_message_id=inline_message_id, force=True)
+                    print(f"Sent score to TG (inline): {new_best}")
+                elif chat_id and message_id:
+                    await bot_instance.set_game_score(user_id=user_id, score=new_best, chat_id=chat_id, message_id=message_id, force=True)
+                    print(f"Sent score to TG (chat): {new_best}")
+            except Exception as e:
+                # This error happens if score is not higher than previous or message too old, safe to ignore usually
+                pass
+
         return web.json_response({'status': 'ok', 'new_best': new_best})
     except Exception as e:
+        print(f"Save error: {e}")
         return web.json_response({'status': 'error', 'message': str(e)}, status=500)
 
 async def handle_get_data(request):
     user_id = request.query.get('id')
-    if not user_id:
-        return web.json_response({'status': 'error'}, status=400)
-        
+    if not user_id: return web.json_response({'status': 'error'}, status=400)
     conn = sqlite3.connect('players.db')
     c = conn.cursor()
     c.execute("SELECT best_score, balance FROM players WHERE id=?", (user_id,))
     row = c.fetchone()
     conn.close()
-    
-    if row:
-        return web.json_response({'best_score': row[0], 'balance': row[1]})
-    else:
-        return web.json_response({'best_score': 0, 'balance': 0}) # New player
+    if row: return web.json_response({'best_score': row[0], 'balance': row[1]})
+    else: return web.json_response({'best_score': 0, 'balance': 0})
 
-async def handle_leaderboard(request):
-    top = get_leaderboard()
-    return web.json_response({'leaderboard': top})
-
-# --- BOT ---
+# --- BOT HANDLERS ---
 router = Router()
 
 @router.inline_query()
 async def inline_handler(query: types.InlineQuery):
-    # Create a game button
+    # Return NATIVE GAME button
+    # This requires the game to be created in BotFather with short name GAME_SHORT_NAME
+    results = [
+        InlineQueryResultGame(
+            id="1",
+            game_short_name=GAME_SHORT_NAME
+        )
+    ]
+    await query.answer(results)
+
+@router.callback_query(F.game_short_name == GAME_SHORT_NAME)
+async def game_callback(callback_query: CallbackQuery):
+    # When user clicks "Play", we send the URL
+    url = get_game_url()
     
-    # Вариант 1: Native Game (требует настройки в BotFather)
-    # result = InlineQueryResultGame(id="1", game_short_name=GAME_SHORT_NAME)
-    
-    # Вариант 2: Article with WebApp Button (Universal)
-    # This is better if you haven't set up /newgame yet
-    
-    results = []
-    
-    # 1. Play Button
-    kb = InlineKeyboardMarkup(inline_keyboard=[[
-        InlineKeyboardButton(text="🚀 PLAY ORBIT", web_app=types.WebAppInfo(url=GAME_URL))
-    ]])
-    
-    results.append(InlineQueryResultArticle(
-        id="play_orbit",
-        title="Platina Orbit Run",
-        description="Tap to play! Collect coins and escape the Matrix.",
-        thumbnail_url="https://lilgoldie.github.io/platinagame/1769085933769.png", # Avatar
-        input_message_content=InputTextMessageContent(message_text="Let's race in Platina Orbit! 🚀"),
-        reply_markup=kb
-    ))
-    
-    await query.answer(results, cache_time=1)
+    # Pass inline_message_id to game so it can report score back
+    imid = callback_query.inline_message_id
+    if imid:
+        if '?' in url:
+            url += f"&imid={imid}"
+        else:
+            url += f"?imid={imid}"
+            
+    print(f"Launching game: {url}")
+    await callback_query.answer(url=url)
 
 # --- MAIN ---
 async def main():
-    # Init DB
     init_db()
+    global bot_instance
     
-    # 1. Start Web Server
+    if not TOKEN:
+        print("❌ ERROR: BOT_TOKEN is missing in .env")
+        return
+
+    bot = Bot(token=TOKEN)
+    bot_instance = bot
+    dp = Dispatcher()
+    dp.include_router(router)
+    
+    # Web App
     app = web.Application()
     app.add_routes([
         web.post('/api/save', handle_save_score),
         web.get('/api/load', handle_get_data),
-        web.get('/api/leaderboard', handle_leaderboard),
     ])
     
-    # CORS (Important for GitHub Pages to talk to us)
-    import aiohttp_cors
-    cors = aiohttp_cors.setup(app, defaults={
-        "*": aiohttp_cors.ResourceOptions(
-            allow_credentials=True,
-            expose_headers="*",
-            allow_headers="*",
-        )
-    })
-    for route in list(app.router.routes()):
-        cors.add(route)
+    cors = aiohttp_cors.setup(app, defaults={"*": aiohttp_cors.ResourceOptions(allow_credentials=True, expose_headers="*", allow_headers="*")})
+    for route in list(app.router.routes()): cors.add(route)
 
     runner = web.AppRunner(app)
     await runner.setup()
     site = web.TCPSite(runner, '0.0.0.0', 8080)
     await site.start()
-    print("✅ API Server running on port 8080")
     
-    # 2. Start Bot
-    bot = Bot(token=TOKEN)
-    dp = Dispatcher()
-    dp.include_router(router)
+    print("✅ SERVER READY (Native Game Mode)")
+    print(f"   Game Short Name: {GAME_SHORT_NAME}")
     
-    print("✅ Bot polling started...")
-    try:
-        await dp.start_polling(bot)
-    finally:
-        await bot.session.close()
+    await dp.start_polling(bot)
 
 if __name__ == "__main__":
     asyncio.run(main())
