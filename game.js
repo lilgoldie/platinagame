@@ -733,9 +733,9 @@ function updateLevel() {
     currentLevel++;
 
     // Increase difficulty
-    currentBulletSpeed += 0.5; // Faster bullets
+    currentBulletSpeed += 0.1; // Faster bullets (gradually)
     if (currentSpawnRate > 500) {
-        currentSpawnRate -= 250; // More frequent bullets
+        currentSpawnRate -= 50; // More frequent bullets (gradually)
     }
 
     // Restart spawner with new rate
@@ -790,8 +790,13 @@ function spawnBullet() {
 
     gameContainer.appendChild(bullet);
 
-    // Random angle for bullet trajectory
-    const bulletAngle = Math.random() * Math.PI * 2;
+    // Determine bullet angle
+    let bulletAngle;
+    if (selectedLocKey === 'fun_time') {
+        bulletAngle = angle; // Aim directly at player
+    } else {
+        bulletAngle = Math.random() * Math.PI * 2;
+    }
 
     // Apply rotation immediately if fireball (optimization: do once)
     if (bullet.classList.contains('fireball')) {
