@@ -1277,8 +1277,17 @@ function startBossBattle() {
     if (tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('warning');
 
     // Music Switch
-    if (track1) track1.pause();
-    playMusic(trackBoss);
+    // Music Switch
+    console.log("Starting Boss Music...");
+    if (track1) {
+        track1.pause();
+        track1.currentTime = 0; // Reset main track so it starts fresh later? Or just pause.
+    }
+    // Force play boss music
+    if (trackBoss) {
+        trackBoss.currentTime = 0;
+        trackBoss.play().catch(e => console.error("Boss music play failed", e));
+    }
 }
 
 function updateBossBattle() {
@@ -1472,8 +1481,14 @@ function bossVictory() {
     spawnCoinsCircle();
 
     // Music Resume
-    if (trackBoss) trackBoss.pause();
-    playMusic(track1);
+    // Music Resume
+    if (trackBoss) {
+        trackBoss.pause();
+        trackBoss.currentTime = 0;
+    }
+    if (track1) {
+        track1.play().catch(e => console.error("Resume main music failed", e));
+    }
 }
 
 function gameOver() {
