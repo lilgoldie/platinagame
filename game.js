@@ -205,6 +205,7 @@ let isBonusRound = false;
 let savedState = null;
 let bonusTimeout = null;
 let mysteryBoxAttempted = false;
+let mysteryBoxSpawnedInGame = false;
 let gameLoopId;
 let bulletInterval;
 let coinInterval;
@@ -725,6 +726,7 @@ function startGame() {
         const speedMult = loc.speedMultiplier || 1;
         currentBulletSpeed = 2.0 * speedMult;
         currentSpawnRate = 1200 / speedMult;
+        mysteryBoxSpawnedInGame = false; // Reset mystery box for new game
     }
 
     // Update Orbit Visual
@@ -972,7 +974,7 @@ function gameLoop() {
 
         // Mid-Wave Mystery Box Check
         // Spawn when few coins left (5-8)
-        if (coinsActive > 0 && coinsActive <= 8 && !mysteryBoxAttempted && !isBonusRound && !mysteryBox) {
+        if (coinsActive > 0 && coinsActive <= 8 && !mysteryBoxAttempted && !isBonusRound && !mysteryBox && !mysteryBoxSpawnedInGame) {
             mysteryBoxAttempted = true;
             if (Math.random() < 0.2) { // 20% Change
                 spawnMysteryBox();
@@ -1034,6 +1036,9 @@ function gameLoop() {
 
     function spawnMysteryBox() {
         if (mysteryBox) mysteryBox.el.remove();
+
+        mysteryBoxSpawnedInGame = true; // Mark as used for this game session
+
 
         // Position: Behind the player (approx 45 degrees back)
         // We check where player WAS or simply put it relative to current angle but backwards
