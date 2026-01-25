@@ -1078,9 +1078,8 @@ function enterBonusRound() {
     selectedLocKey = randomKey;
 
     // Apply Bonus Modifiers
-    // Apply Bonus Modifiers (Reduced from 2x to 1.3x/0.8x for playability)
-    currentBulletSpeed *= 1.3;
-    currentSpawnRate *= 0.8;
+    currentBulletSpeed *= 1.1; // Minimal increase 
+    currentSpawnRate *= 0.9;
 
     // Visuals & Setup
     startGame(true); // restart with new loc, passing 'keepScore' flag implicitly by not resetting score var which is global
@@ -1102,22 +1101,11 @@ function exitBonusRound() {
     isBonusRound = false;
 
     // Restore
-    // Restore State securely by recalculating from base values
+    // Restore State directly from saved values (Simplest and most reliable)
     selectedLocKey = savedState.loc;
     currentLevel = savedState.level;
-
-    // Recalculate to ensure no "insane speed" artifacts remain
-    const loc = locationsData[selectedLocKey];
-    const speedMult = loc.speedMultiplier || 1;
-
-    // Base Speed + Level Increases
-    currentBulletSpeed = (2.0 * speedMult) + ((currentLevel - 1) * 0.1);
-
-    // Base Rate - Level Decreases
-    let baseRate = 1200 / speedMult;
-    let rateDecrease = (currentLevel - 1) * 50;
-    currentSpawnRate = baseRate - rateDecrease;
-    if (currentSpawnRate < 200) currentSpawnRate = 200; // clamp logic match
+    currentBulletSpeed = savedState.speed;
+    currentSpawnRate = savedState.rate;
 
     startGame(true); // Restart back at old location
 
