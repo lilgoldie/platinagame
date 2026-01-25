@@ -1268,8 +1268,16 @@ function startBossBattle() {
     // angle = Math.PI / 2; 
 
     // Enable standard controls
+    const bossMoveBtn = document.getElementById('boss-move-btn');
+    const bossFireBtn = document.getElementById('boss-fire-btn');
+
     if (bossMoveBtn) bossMoveBtn.style.display = 'none';
-    if (bossFireBtn) bossFireBtn.style.display = 'flex';
+    if (bossFireBtn) {
+        bossFireBtn.style.display = 'flex';
+        // Bind Firing Events (Overwrite to avoid duplicates)
+        bossFireBtn.ontouchstart = (e) => { e.preventDefault(); firePlayerProjectile(); };
+        bossFireBtn.onmousedown = (e) => { e.preventDefault(); firePlayerProjectile(); };
+    }
 
     // Hide center base
     const centerBase = document.getElementById('center-base');
