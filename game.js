@@ -217,6 +217,15 @@ let bossBullets = [];
 let playerProjectiles = [];
 let lastBossShot = 0;
 let lastPlayerShot = 0;
+// Player Boss Position state (Globals)
+let playerBossX = 0;
+let playerBossY = 0;
+
+// BOSS CONTROLS STATE
+let keyLeft = false;
+let keyRight = false;
+let joystickActive = false;
+let joystickDeltaX = 0;
 
 let gameLoopId;
 let bulletInterval;
@@ -259,25 +268,94 @@ const toggleDirection = (e) => {
     direction *= -1; // Switch direction
 };
 
-// BOSS CONTROLS
+// BOSS INPUTS (Joystick & Keyboard)
+const joystickZone = document.getElementById('joystick-zone');
+const joystickKnob = document.getElementById('joystick-knob');
 const bossFireBtn = document.getElementById('boss-fire-btn');
-const bossMoveBtn = document.getElementById('boss-move-btn');
 
+// 1. Joystick Logic
+if (joystickZone && joystickKnob) {
+    joystickZone.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        joystickActive = true;
+        updateJoystick(e.touches[0].clientX);
+    }, { passive: false });
+
+    joystickZone.addEventListener('touchmove', (e) => {
+        e.preventDefault();
+        if (joystickActive) {
+            updateJoystick(e.touches[0].clientX);
+        }
+    }, { passive: false });
+
+    joystickZone.addEventListener('touchend', (e) => {
+        e.preventDefault();
+        joystickActive = false;
+        joystickDeltaX = 0;
+        joystickKnob.style.transform = `translate(-50%, -50%)`;
+    });
+}
+
+function updateJoystick(clientX) {
+    if (!joystickZone) return;
+    const rect = joystickZone.getBoundingClientRect();
+    const centerX = rect.left + rect.width / 2;
+    const maxDist = rect.width / 2 - 20; // Padding
+
+    let delta = clientX - centerX;
+    // Clamp
+    if (delta > maxDist) delta = maxDist;
+    if (delta < -maxDist) delta = -maxDist;
+
+    // Move Knob
+    joystickKnob.style.transform = `translate(calc(-50% + ${delta}px), -50%)`;
+
+    // Normalize -1 to 1 for speed
+    joystickDeltaX = delta / maxDist;
+}
+
+// 2. Fire Button
 if (bossFireBtn) {
-    bossFireBtn.addEventListener('touchstart', (e) => { e.preventDefault(); e.stopPropagation(); firePlayerProjectile(); });
-    bossFireBtn.addEventListener('mousedown', (e) => { e.stopPropagation(); firePlayerProjectile(); });
-}
-if (bossMoveBtn) {
-    bossMoveBtn.addEventListener('touchstart', (e) => { e.preventDefault(); e.stopPropagation(); toggleDirection(e); });
-    bossMoveBtn.addEventListener('mousedown', (e) => { e.stopPropagation(); toggleDirection(e); });
+    bossFireBtn.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        firePlayerProjectile();
+    }, { passive: false });
+    bossFireBtn.addEventListener('mousedown', (e) => {
+        e.stopPropagation();
+        firePlayerProjectile();
+    });
 }
 
-// Add listeners
-document.addEventListener('touchstart', toggleDirection, { passive: false });
-document.addEventListener('mousedown', toggleDirection);
+// 3. Global Inputs (Orbit + Boss)
+document.addEventListener('touchstart', (e) => {
+    // Only toggle direction if NOT touching controls
+    if (e.target.closest('#boss-controls')) return;
+    toggleDirection(e);
+}, { passive: false });
+
+document.addEventListener('mousedown', (e) => {
+    if (e.target.closest('#boss-controls')) return;
+    toggleDirection(e);
+});
+
+// Keyboard
 document.addEventListener('keydown', (e) => {
-    if (e.code === 'Space' || e.code === 'ArrowUp') {
-        toggleDirection(e);
+    if (isBossBattle) {
+        if (e.code === 'ArrowLeft' || e.code === 'KeyA') keyLeft = true;
+        if (e.code === 'ArrowRight' || e.code === 'KeyD') keyRight = true;
+        if (e.code === 'Space') firePlayerProjectile();
+    } else {
+        if (e.code === 'Space' || e.code === 'ArrowUp') {
+            toggleDirection(e);
+        }
+    }
+});
+
+document.addEventListener('keyup', (e) => {
+    if (isBossBattle) {
+        if (e.code === 'ArrowLeft' || e.code === 'KeyA') keyLeft = false;
+        if (e.code === 'ArrowRight' || e.code === 'KeyD') keyRight = false;
     }
 });
 
@@ -1244,13 +1322,41 @@ const bossControls = document.getElementById('boss-controls');
 const bossEntity = document.getElementById('boss-entity');
 const bossHpFill = document.getElementById('boss-hp-fill');
 
+// Make globally accessible for HTML button
+window.startBossBattle = startBossBattle;
+
 function startBossBattle() {
+    console.log("Starting Boss Battle via JS...");
     isBossBattle = true;
     bossBattleOccurred = true;
+    isPlaying = true; // FORCE GAME STATE
 
-    // Play Music Immediately (Robustness)
-    if (track1) { track1.pause(); track1.currentTime = 0; }
-    if (trackBoss) { trackBoss.currentTime = 0; trackBoss.play().catch(e => console.error(e)); }
+    // Ensure Loop is running for updates
+    cancelAnimationFrame(gameLoopId);
+    gameLoopId = requestAnimationFrame(gameLoop);
+
+    // Ensure Player is visible/active
+    if (player) {
+        player.classList.remove('hidden');
+        // Reset rotation to ensure it's not crazy
+        player.style.transform = 'translate(-50%, -50%) rotate(0deg)';
+    }
+
+    // Hide Menu UI (CRITICAL FIX)
+    if (startScreen) startScreen.classList.add('hidden');
+    if (gameOverScreen) gameOverScreen.classList.add('hidden');
+    if (balanceEl) balanceEl.classList.remove('hidden');
+
+    // 1. Music - Force New Instance
+    try {
+        if (track1) { track1.pause(); track1.currentTime = 0; }
+        // Create fresh audio to bypass any previous loading issues
+        const bossMusic = new Audio('bossfight.mp3');
+        bossMusic.loop = true;
+        bossMusic.volume = 0.6;
+        bossMusic.play().catch(e => console.error("Music play fail", e));
+        trackBoss = bossMusic; // update global ref
+    } catch (e) { console.error("Music init error", e); }
 
     bossHP = 100;
     bossMaxHP = 100;
@@ -1265,86 +1371,136 @@ function startBossBattle() {
     clearInterval(bulletInterval);
 
     // UI Mode Switch
-    document.getElementById('ui-layer').classList.add('boss-mode');
-    bossHud.classList.remove('hidden');
-    bossControls.classList.remove('hidden');
+    const ui = document.getElementById('ui-layer');
+    if (ui) ui.classList.add('boss-mode');
 
-    // Reset Player angle to start safe? Or keep current? Keep current for flow.
-    // angle = Math.PI / 2; 
+    // Lazy query to ensure existence
+    const bhud = document.getElementById('boss-hud');
+    if (bhud) bhud.classList.remove('hidden');
 
-    // Enable standard controls
-    const bossMoveBtn = document.getElementById('boss-move-btn');
-    const bossFireBtn = document.getElementById('boss-fire-btn');
-
-    if (bossMoveBtn) bossMoveBtn.style.display = 'none';
-    if (bossFireBtn) {
-        bossFireBtn.style.display = 'flex';
-        // Bind Firing Events (Overwrite to avoid duplicates)
-        bossFireBtn.ontouchstart = (e) => { e.preventDefault(); firePlayerProjectile(); };
-        bossFireBtn.onmousedown = (e) => { e.preventDefault(); firePlayerProjectile(); };
+    // Force pointer events
+    const bctrl = document.getElementById('boss-controls');
+    if (bctrl) {
+        bctrl.classList.remove('hidden');
+        bctrl.style.pointerEvents = 'auto';
     }
 
     // Hide center base
     const centerBase = document.getElementById('center-base');
     if (centerBase) centerBase.style.display = 'none';
 
-    // Boss Position (Fixed Top Line)
-    const bossHudImg = document.getElementById('boss-entity');
-    if (bossHudImg) {
-        bossHudImg.style.display = 'block';
-        bossHudImg.style.position = 'absolute';
-        bossHudImg.style.top = '80px';
-        bossHudImg.style.left = '50%';
-        bossHudImg.style.transform = 'translate(-50%, 0)';
+    // Boss Position (Top Center)
+    const bossImg = document.getElementById('boss-entity');
+    if (bossImg) {
+        bossImg.style.display = 'block';
+        bossImg.style.position = 'absolute';
+        bossImg.style.top = '80px';
+        bossImg.style.left = '50%';
+        bossImg.style.transform = 'translate(-50%, 0)';
     }
     bossX = centerX;
     bossY = 100;
 
-    // Player Position (Fixed Bottom Line - Start in Middle)
+    // Player Position (Just above buttons)
     playerBossX = centerX;
     playerBossY = window.innerHeight - 220;
 
     // Reset standard player visual
-    player.style.transform = 'translate(-50%, -50%) rotate(0deg)';
+    if (player) {
+        player.classList.remove('hidden');
+        player.style.transform = 'translate(-50%, -50%) rotate(0deg)';
+        player.style.left = playerBossX + 'px';
+        player.style.top = playerBossY + 'px';
+    }
 
-    // Visuals
+    // Enable standard controls & Bind Events (Robust Binding)
+    const fireBtn = document.getElementById('boss-fire-btn');
+    if (fireBtn) {
+        fireBtn.style.display = 'flex';
+        // Cleanup old and bind new (DOM0)
+        fireBtn.ontouchstart = (e) => { e.preventDefault(); firePlayerProjectile(); };
+        fireBtn.onmousedown = (e) => { e.preventDefault(); firePlayerProjectile(); };
+        fireBtn.onclick = (e) => { e.preventDefault(); firePlayerProjectile(); };
+    }
+
+    // Joystick Binding
+    const joyZone = document.getElementById('joystick-zone');
+    const joyKnob = document.getElementById('joystick-knob');
+    if (joyZone && joyKnob) {
+        let jStartX = 0;
+
+        joyZone.ontouchstart = (e) => {
+            e.preventDefault();
+            joystickActive = true;
+            jStartX = e.touches[0].clientX;
+            joyKnob.style.transition = 'none';
+        };
+
+        joyZone.ontouchmove = (e) => {
+            if (!joystickActive) return;
+            e.preventDefault();
+            const currentX = e.touches[0].clientX;
+            const diff = currentX - jStartX;
+
+            // Visual Clamp
+            const maxDist = 30;
+            const clampedDiff = Math.max(-maxDist, Math.min(maxDist, diff));
+            joyKnob.style.transform = `translate(calc(-50% + ${clampedDiff}px), -50%)`;
+
+            // Logic Output (-1 to 1)
+            joystickDeltaX = diff / 40;
+            if (joystickDeltaX > 1) joystickDeltaX = 1;
+            if (joystickDeltaX < -1) joystickDeltaX = -1;
+        };
+
+        joyZone.ontouchend = (e) => {
+            e.preventDefault();
+            joystickActive = false;
+            joystickDeltaX = 0;
+            joyKnob.style.transition = 'transform 0.1s';
+            joyKnob.style.transform = `translate(-50%, -50%)`;
+        };
+    }
+
     if (tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('warning');
 
-    // Music Switch
-    console.log("Starting Boss Music...");
-    // Music started at function top
+    console.log("Starting Boss Battle (Robust Mode) v3...");
 }
 
 function updateBossBattle() {
     try {
-        // 1. Move Boss (Linear X with Sine speed)
+        // 1. Move Boss
         const t = Date.now();
         const amp = (window.innerWidth / 2) - 60;
         bossX = centerX + Math.sin(t * 0.002) * amp;
-        bossY = 100; // Fixed Top
+        bossY = 100;
 
-        if (bossEntity) {
-            bossEntity.style.left = `${bossX}px`;
-            bossEntity.style.top = `${bossY}px`;
+        const bossImg = document.getElementById('boss-entity');
+        if (bossImg) {
+            bossImg.style.left = `${bossX}px`;
+            bossImg.style.top = `${bossY}px`;
         }
 
-        // 2. Move Player (Linear X)
+        // 2. Move Player
         let moveDir = 0;
-        if (joystickActive) { // joystickActive is global boolean
+        if (joystickActive) {
             moveDir = joystickDeltaX;
         } else {
             if (keyLeft) moveDir = -1;
             if (keyRight) moveDir = 1;
         }
 
+        // VISUAL DEBUG (Check if loop is frozen)
+        const dbg = document.getElementById('debug-status');
+        if (dbg) dbg.innerText = `BOSS LOOP: ${Math.floor(Date.now() / 100) % 1000} | X: ${Math.floor(playerBossX)}`;
+
         const speed = 10 * timeScale;
         playerBossX += moveDir * speed;
 
-        // Clamp to screen
+        // Clamp
         if (playerBossX < 30) playerBossX = 30;
         if (playerBossX > window.innerWidth - 30) playerBossX = window.innerWidth - 30;
 
-        // Update Player Visuals
         if (player) {
             player.style.left = `${playerBossX}px`;
             player.style.top = `${playerBossY}px`;
@@ -1462,15 +1618,27 @@ function bossVictory() {
     playerProjectiles.forEach(p => p.el.remove());
     playerProjectiles = [];
 
-    bossHud.classList.add('hidden');
-    bossControls.classList.add('hidden');
-    document.getElementById('ui-layer').classList.remove('boss-mode');
+    const bhud = document.getElementById('boss-hud');
+    if (bhud) bhud.classList.add('hidden');
+
+    // Cleanup controls and pointer events
+    const bctrl = document.getElementById('boss-controls');
+    if (bctrl) {
+        bctrl.classList.add('hidden');
+        bctrl.style.pointerEvents = 'none';
+
+        // Reset stick visual
+        const knob = document.getElementById('joystick-knob');
+        if (knob) knob.style.transform = 'translate(-50%, -50%)';
+    }
+
+    const ui = document.getElementById('ui-layer');
+    if (ui) ui.classList.remove('boss-mode');
 
     // Reward
     totalBalance += 1000;
     score += 500;
     if (tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
-
 
     // Show center base again
     const centerBase = document.getElementById('center-base');
@@ -1480,7 +1648,7 @@ function bossVictory() {
     bulletInterval = setInterval(spawnBullet, currentSpawnRate / timeScale);
     spawnCoinsCircle();
 
-    // Music handled at start now
+    // Reset Music
     if (trackBoss) {
         trackBoss.pause();
         trackBoss.currentTime = 0;
