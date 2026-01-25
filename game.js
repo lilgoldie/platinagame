@@ -685,8 +685,8 @@ function startGame() {
     // Reset Levels
     currentLevel = 1;
     const speedMult = loc.speedMultiplier || 1;
-    currentBulletSpeed = 1.5 * speedMult;
-    currentSpawnRate = 2000 / speedMult;
+    currentBulletSpeed = 2.0 * speedMult;
+    currentSpawnRate = 1200 / speedMult;
 
     // Update Orbit Visual
     const orbitPath = document.getElementById('orbit-path');
