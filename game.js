@@ -973,9 +973,10 @@ function gameLoop() {
 
     // Mid-Wave Mystery Box Check
     // Spawn when few coins left (5-8)
-    if (coinsActive > 0 && coinsActive <= 8 && !mysteryBoxAttempted && !isBonusRound && !mysteryBox && !mysteryBoxSpawnedInGame) {
+    // Condition: Only from Level 7 onwards!
+    if (currentLevel >= 7 && coinsActive > 0 && coinsActive <= 8 && !mysteryBoxAttempted && !isBonusRound && !mysteryBox && !mysteryBoxSpawnedInGame) {
         mysteryBoxAttempted = true;
-        if (Math.random() < 0.2) { // 20% Change
+        if (Math.random() < 0.15) { // 15% Chance
             spawnMysteryBox();
         }
     }
