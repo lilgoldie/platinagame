@@ -198,7 +198,12 @@ const startBalance = tgUser ? (parseInt(localStorage.getItem(`platinaBalance_${t
 let totalBalance = startBalance;
 let angle = 0; // Player angle in radians
 let bullets = [];
+// Variables
 let coins = [];
+let mysteryBox = null;
+let isBonusRound = false;
+let savedState = null;
+let bonusTimeout = null;
 let gameLoopId;
 let bulletInterval;
 let coinInterval;
@@ -677,7 +682,38 @@ function startGame() {
     }
 
     isPlaying = true;
-    score = 0;
+    // 3. Set Music Track
+    // We update track1 to point to the selected location's track
+    if (track1) {
+        track1.pause();
+        track1 = new Audio(loc.trackUrl);
+        track1.loop = true;
+        track1.volume = 0.5;
+    } else {
+        track1 = new Audio(loc.trackUrl);
+        track1.loop = true;
+        track1.volume = 0.5;
+    }
+
+    isPlaying = true;
+    if (!isBonusRound && score === 0) { // Only reset score if new game
+        score = 0;
+    }
+    // If bonus round or returning, we keep score. But startGame usually resets score=0.
+    // Let's modify logic: if we call startGame() normally it resets.  
+    // We need to differentiate 'restart level' vs 'new game'.
+    // Actually, startGame is called by 'Play' button.
+    // We will control score reset manually there or pass arg.
+    // For now, let's just NOT reset score if isBonusRound is true OR simply check arguments?
+    // JavaScript arguments are not strictly typed.
+    // Let's use a global flag or check caller? 
+    // Simplest: Check if (arguments[0] !== true) score = 0;
+
+    // FIX:
+    if (arguments[0] !== true) {
+        score = 0;
+    }
+
     scoreEl.innerText = score;
     angle = -Math.PI / 2; // Start at top
     direction = 1; // Default clockwise
@@ -922,8 +958,8 @@ function gameLoop() {
             c.el.style.opacity = '0'; // Hide instead of remove to keep array stable until reset
             c.el.style.transform = 'translate(-50%, -50%) scale(1.5)';
 
-            score += 1;
-            totalBalance += 1;
+            score += 1 * (isBonusRound ? 5 : 1);
+            totalBalance += 1 * (isBonusRound ? 5 : 1);
             scoreEl.innerText = score;
             balanceEl.innerText = `💰 ${totalBalance}`;
             if (tgUser) localStorage.setItem(`platinaBalance_${tgUser.id}`, totalBalance);
@@ -955,14 +991,128 @@ function gameLoop() {
         updateLevel(); // Ramp up difficulty
 
         // Respawn
+        // Check Mystery Box Spawn (20% chance each round clear)
+        if (Math.random() < 0.2 && !isBonusRound && !mysteryBox) {
+            spawnMysteryBox();
+        }
+
         spawnCoinsCircle();
+    }
+
+    // Check Mystery Box Collision
+    if (mysteryBox) {
+        const loc = locationsData[selectedLocKey];
+        const sx = loc.scaleX || 1;
+        const sy = loc.scaleY || 1;
+        const playerX = centerX + Math.cos(angle) * ORBIT_RADIUS * sx;
+        const playerY = centerY + Math.sin(angle) * ORBIT_RADIUS * sy;
+
+        const dist = Math.hypot(mysteryBox.x - playerX, mysteryBox.y - playerY);
+        if (dist < 40) {
+            enterBonusRound();
+        }
     }
 
     gameLoopId = requestAnimationFrame(gameLoop);
 }
 
+function spawnMysteryBox() {
+    if (mysteryBox) mysteryBox.el.remove();
+
+    // Position: Behind the player (approx 45 degrees back)
+    // We check where player WAS or simply put it relative to current angle but backwards
+    const spawnAngle = angle - (direction * Math.PI / 4);
+
+    const loc = locationsData[selectedLocKey];
+    const sx = loc.scaleX || 1;
+    const sy = loc.scaleY || 1;
+
+    const x = centerX + Math.cos(spawnAngle) * ORBIT_RADIUS * sx;
+    const y = centerY + Math.sin(spawnAngle) * ORBIT_RADIUS * sy;
+
+    const el = document.createElement('div');
+    el.className = 'mystery-box';
+    el.innerText = '?';
+    el.style.left = x + 'px';
+    el.style.top = y + 'px';
+    // Match orbit styling visually
+    // el.style.transform = `translate(-50%, -50%) scale(${sx}, ${sy})`; // Scale handled in CSS animation, might conflict. Just pos.
+
+    gameContainer.appendChild(el);
+    mysteryBox = { el, x, y };
+}
+
+function enterBonusRound() {
+    if (isBonusRound) return;
+    if (mysteryBox) {
+        mysteryBox.el.remove();
+        mysteryBox = null;
+    }
+
+    isBonusRound = true;
+
+    // Save State
+    savedState = {
+        loc: selectedLocKey,
+        level: currentLevel,
+        speed: currentBulletSpeed,
+        rate: currentSpawnRate,
+        score: score, // score persists but we might need it for logic? No.
+        bullets: [...bullets] // Actually we clear bullets anyway
+    };
+
+    // Pick Random Location
+    const keys = Object.keys(locationsData);
+    const randomKey = keys[Math.floor(Math.random() * keys.length)];
+    selectedLocKey = randomKey;
+
+    // Apply Bonus Modifiers
+    currentBulletSpeed *= 2;
+    // If rate is time (ms), divide by 2 to make faster. 
+    currentSpawnRate /= 2;
+
+    // Visuals & Setup
+    startGame(true); // restart with new loc, passing 'keepScore' flag implicitly by not resetting score var which is global
+
+    // Notify user
+    if (tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
+    // Maybe an overlay or flash?
+
+    // Set Timeout 30s
+    bonusTimeout = setTimeout(() => {
+        exitBonusRound();
+    }, 30000);
+}
+
+function exitBonusRound() {
+    if (!isBonusRound) return;
+    if (bonusTimeout) clearTimeout(bonusTimeout);
+
+    isBonusRound = false;
+
+    // Restore
+    selectedLocKey = savedState.loc;
+    currentLevel = savedState.level;
+    currentBulletSpeed = savedState.speed; // Restores original diff
+    currentSpawnRate = savedState.rate;
+
+    startGame(true); // Restart back at old location
+
+    // No multipliers anymore
+}
+
 function gameOver() {
+    if (isBonusRound) {
+        // If died in bonus round, just return to normal
+        exitBonusRound();
+        return;
+    }
+
     isPlaying = false;
+    if (mysteryBox) {
+        mysteryBox.el.remove();
+        mysteryBox = null;
+    }
     clearInterval(bulletInterval);
     clearInterval(coinInterval);
     cancelAnimationFrame(gameLoopId);
