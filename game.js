@@ -988,15 +988,45 @@ function gameLoop() {
             // ...
         } */
 
+        // Limit max speed to avoid glitched physics
+        if (currentBulletSpeed > 15) currentBulletSpeed = 15;
+        if (currentSpawnRate < 200) currentSpawnRate = 200;
+
         updateLevel(); // Ramp up difficulty
 
-        // Respawn
-        // Check Mystery Box Spawn (20% chance each round clear)
-        if (Math.random() < 0.2 && !isBonusRound && !mysteryBox) {
-            spawnMysteryBox();
-        }
+        // Respawn Logic
+        // Check Mystery Box Spawn (20% chance)
+        const spawnBox = Math.random() < 0.2 && !isBonusRound && !mysteryBox;
 
-        spawnCoinsCircle();
+        if (spawnBox) {
+            spawnMysteryBox();
+
+            // DELAY Coins spawn to give player time to pick box "where there are no coins"
+            // Box lasts 3 seconds. Then coins appear and box vanishes (missed opportunity).
+            setTimeout(() => {
+                // If box is still there (not picked up), remove it and spawn coins
+                if (mysteryBox) {
+                    mysteryBox.el.style.transform = 'scale(0)'; // visual shrink
+                    setTimeout(() => {
+                        if (mysteryBox) {
+                            mysteryBox.el.remove();
+                            mysteryBox = null;
+                        }
+                    }, 200);
+                    spawnCoinsCircle(); // Resume game flow
+                } else {
+                    // Box was picked up? 
+                    // If picked up, isBonusRound is true. bonus round handles its own return.
+                    // But if we just entered bonus round, we don't spawn coins on the OLD level yet.
+                    // When returning from bonus round, it calls startGame(true), which spawns coins.
+                    // So we don't need to do anything here if box is gone (null).
+                }
+            }, 3000);
+
+        } else {
+            // No box, instant respawn
+            spawnCoinsCircle();
+        }
     }
 
     // Check Mystery Box Collision
