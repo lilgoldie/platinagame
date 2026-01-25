@@ -5,7 +5,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Platina Run</title>
-    <link rel="stylesheet" href="style.css?v=27">
+    <link rel="stylesheet" href="style.css?v=29">
+    <link rel="stylesheet" href="boss.css?v=29">
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -79,11 +80,27 @@
         </div>
     </div>
 
+    <!-- BOSS BATTLE UI -->
+    <div id="boss-hud" class="hidden">
+        <div class="boss-health-container">
+            <span class="boss-name">RAT KING</span>
+            <div id="boss-hp-bar">
+                <div id="boss-hp-fill"></div>
+            </div>
+        </div>
+        <img src="rat_boss.png" id="boss-entity" alt="Rat Boss">
+    </div>
+
+    <div id="boss-controls" class="hidden">
+        <button id="boss-fire-btn">FIRE</button>
+        <button id="boss-move-btn">MOVE</button>
+    </div>
+
     <div id="center-base"></div>
     <div id="orbit-path"></div>
     <div id="player" class="hidden"></div>
 </div>
-<script src="game.js?v=27"></script>
+<script src="game.js?v=29"></script>
 </body>
 
 </html>

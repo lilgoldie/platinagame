@@ -1,0 +1,140 @@
+/* BOSS BATTLE STYLES */
+
+#boss-hud {
+    position: absolute;
+    top: 50px;
+    /* Below score usually */
+    left: 0;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    z-index: 50;
+    pointer-events: none;
+    /* Let clicks pass through if needed, but hud is just visual */
+}
+
+.boss-health-container {
+    width: 80%;
+    text-align: center;
+    margin-bottom: 10px;
+}
+
+.boss-name {
+    font-size: 1.5rem;
+    font-weight: 900;
+    color: #ff0000;
+    text-shadow: 0 0 10px #000;
+    display: block;
+    margin-bottom: 5px;
+}
+
+#boss-hp-bar {
+    width: 100%;
+    height: 15px;
+    background: #333;
+    border: 2px solid #fff;
+    border-radius: 10px;
+    overflow: hidden;
+}
+
+#boss-hp-fill {
+    width: 100%;
+    height: 100%;
+    background: linear-gradient(90deg, #ff0000, #ff4444);
+    transition: width 0.2s;
+}
+
+#boss-entity {
+    width: 120px;
+    height: 120px;
+    image-rendering: pixelated;
+    filter: drop-shadow(0 0 20px rgba(255, 0, 0, 0.6));
+    animation: float 2s ease-in-out infinite;
+    /* Boss positioning will be handled by JS mostly, but initial center top */
+    position: absolute;
+    top: 80px;
+    left: 50%;
+    transform: translateX(-50%);
+}
+
+#boss-controls {
+    position: absolute;
+    bottom: 30px;
+    left: 0;
+    width: 100%;
+    display: flex;
+    justify-content: space-around;
+    padding: 0 20px;
+    z-index: 100;
+}
+
+#boss-controls button {
+    width: 120px;
+    height: 120px;
+    border-radius: 50%;
+    border: 4px solid #fff;
+    font-size: 1.5rem;
+    font-weight: 900;
+    color: #fff;
+    text-transform: uppercase;
+    box-shadow: 0 0 20px rgba(0, 0, 0, 0.5);
+    background-size: cover;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    touch-action: manipulation;
+}
+
+#boss-fire-btn {
+    background: radial-gradient(circle, #ff5252, #b71c1c);
+}
+
+#boss-fire-btn:active {
+    background: #b71c1c;
+    transform: scale(0.95);
+}
+
+#boss-move-btn {
+    background: radial-gradient(circle, #448aff, #1565c0);
+}
+
+#boss-move-btn:active {
+    background: #1565c0;
+    transform: scale(0.95);
+}
+
+@keyframes float {
+
+    0%,
+    100% {
+        transform: translate(-50%, 0);
+    }
+
+    50% {
+        transform: translate(-50%, -10px);
+    }
+}
+
+/* Boss Bullet */
+.boss-bullet {
+    width: 20px;
+    height: 20px;
+    position: absolute;
+    background: red;
+    border-radius: 50%;
+    border: 2px solid #fff;
+    box-shadow: 0 0 10px red;
+    z-index: 40;
+}
+
+/* Player Projectile */
+.player-projectile {
+    width: 10px;
+    height: 20px;
+    position: absolute;
+    background: cyan;
+    border-radius: 5px;
+    box-shadow: 0 0 10px cyan;
+    z-index: 39;
+}

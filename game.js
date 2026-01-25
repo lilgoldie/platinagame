@@ -206,6 +206,19 @@ let savedState = null;
 let bonusTimeout = null;
 let mysteryBoxAttempted = false;
 let mysteryBoxSpawnedInGame = false;
+// BOSS STATE
+let isBossBattle = false;
+let bossBattleOccurred = false; // Trigger only once per run?
+let bossHP = 100;
+let bossMaxHP = 100;
+let bossX = 0; // Relative to center usage or screen usage? Screen X.
+let bossY = 80;
+let bossDirection = 1;
+let bossBullets = [];
+let playerProjectiles = [];
+let lastBossShot = 0;
+let lastPlayerShot = 0;
+
 let gameLoopId;
 let bulletInterval;
 let coinInterval;
@@ -246,6 +259,19 @@ const toggleDirection = (e) => {
 
     direction *= -1; // Switch direction
 };
+
+// BOSS CONTROLS
+const bossFireBtn = document.getElementById('boss-fire-btn');
+const bossMoveBtn = document.getElementById('boss-move-btn');
+
+if (bossFireBtn) {
+    bossFireBtn.addEventListener('touchstart', (e) => { e.preventDefault(); e.stopPropagation(); firePlayerProjectile(); });
+    bossFireBtn.addEventListener('mousedown', (e) => { e.stopPropagation(); firePlayerProjectile(); });
+}
+if (bossMoveBtn) {
+    bossMoveBtn.addEventListener('touchstart', (e) => { e.preventDefault(); e.stopPropagation(); toggleDirection(e); });
+    bossMoveBtn.addEventListener('mousedown', (e) => { e.stopPropagation(); toggleDirection(e); });
+}
 
 // Add listeners
 document.addEventListener('touchstart', toggleDirection, { passive: false });
@@ -947,6 +973,12 @@ function spawnCoinsCircle() {
 function gameLoop() {
     if (!isPlaying) return;
 
+    if (isBossBattle) {
+        updateBossBattle();
+        gameLoopId = requestAnimationFrame(gameLoop);
+        return;
+    }
+
     updatePlayerPosition();
 
     // Update Bullets
@@ -1040,6 +1072,12 @@ function gameLoop() {
         scoreEl.innerText = score;
         balanceEl.innerText = `💰 ${totalBalance}`;
         if (tgUser) localStorage.setItem(`platinaBalance_${tgUser.id}`, totalBalance);
+
+        // Check Boss Trigger
+        if (score >= 1000 && !bossBattleOccurred && !isBonusRound) {
+            startBossBattle();
+            return; // Switch mode
+        }
 
         // Background change check REMOVED (Legacy Level 2 logic)
         // Now handled by selected Location
@@ -1195,12 +1233,228 @@ function exitBonusRound() {
     // No multipliers anymore
 }
 
+// --- BOSS BATTLE LOGIC ---
+const bossHud = document.getElementById('boss-hud');
+const bossControls = document.getElementById('boss-controls');
+const bossEntity = document.getElementById('boss-entity');
+const bossHpFill = document.getElementById('boss-hp-fill');
+
+function startBossBattle() {
+    isBossBattle = true;
+    bossBattleOccurred = true;
+    bossHP = 100;
+    bossMaxHP = 100;
+
+    // Clear existing threats
+    bullets.forEach(b => b.el.remove());
+    bullets = [];
+    coins.forEach(c => c.el.remove());
+    coins = [];
+    if (mysteryBox) { mysteryBox.el.remove(); mysteryBox = null; }
+
+    clearInterval(bulletInterval);
+
+    // UI Mode Switch
+    document.getElementById('ui-layer').classList.add('boss-mode');
+    bossHud.classList.remove('hidden');
+    bossControls.classList.remove('hidden');
+
+    // Reset Player to bottom hemisphere safe spot
+    angle = Math.PI / 2;
+
+    // Visuals
+    if (tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('warning');
+}
+
+function updateBossBattle() {
+    // 1. Move Boss (Sine wave)
+    bossX = centerX + Math.sin(Date.now() / 800) * (window.innerWidth / 3);
+    bossEntity.style.left = `${bossX}px`;
+
+    // 2. Move Player (Full orbit allowed, but controls are different)
+    angle += PLAYER_SPEED * direction * timeScale;
+
+    const loc = locationsData[selectedLocKey];
+    const sx = loc.scaleX || 1;
+    const sy = loc.scaleY || 1;
+    const playerX = centerX + Math.cos(angle) * ORBIT_RADIUS * sx;
+    const playerY = centerY + Math.sin(angle) * ORBIT_RADIUS * sy;
+
+    player.style.left = `${playerX}px`;
+    player.style.top = `${playerY}px`;
+
+    // Rotation
+    let rotationDeg = (angle * 180 / Math.PI);
+    if (direction === 1) rotationDeg += 90; else rotationDeg -= 90;
+    player.style.transform = `translate(-50%, -50%) rotate(${rotationDeg}deg)`;
+
+    // 3. Boss Shoots
+    if (Date.now() - lastBossShot > 800) {
+        spawnBossBullet();
+        lastBossShot = Date.now();
+    }
+
+    // 4. Update Projectiles
+    updateBossProjectiles();
+}
+
+function spawnBossBullet() {
+    const b = document.createElement('div');
+    b.className = 'boss-bullet';
+    gameContainer.appendChild(b);
+
+    const startX = bossX; // Boss center from X
+    const startY = 140; // Approx below boss image
+
+    const loc = locationsData[selectedLocKey];
+    const sx = loc.scaleX || 1;
+    const sy = loc.scaleY || 1;
+    const playerX = centerX + Math.cos(angle) * ORBIT_RADIUS * sx;
+    const playerY = centerY + Math.sin(angle) * ORBIT_RADIUS * sy;
+
+    const angleToPlayer = Math.atan2(playerY - startY, playerX - startX);
+    const speed = 6 * timeScale;
+
+    bossBullets.push({
+        el: b,
+        x: startX,
+        y: startY,
+        vx: Math.cos(angleToPlayer) * speed,
+        vy: Math.sin(angleToPlayer) * speed
+    });
+}
+
+function firePlayerProjectile() {
+    if (!isBossBattle) return;
+    if (Date.now() - lastPlayerShot < 250) return;
+
+    lastPlayerShot = Date.now();
+
+    const p = document.createElement('div');
+    p.className = 'player-projectile';
+    gameContainer.appendChild(p);
+
+    const loc = locationsData[selectedLocKey];
+    const sx = loc.scaleX || 1;
+    const sy = loc.scaleY || 1;
+    const playerX = centerX + Math.cos(angle) * ORBIT_RADIUS * sx;
+    const playerY = centerY + Math.sin(angle) * ORBIT_RADIUS * sy;
+
+    // Shoot UP (aimed at boss height roughly or just straight up)
+    // Let's aim slightly at boss to help player? Or just straight up?
+    // User said "we shoot at it". Straight up is skill-based. Homing is easier.
+    // Let's do straight up towards boss Y level.
+
+    playerProjectiles.push({
+        el: p,
+        x: playerX,
+        y: playerY,
+        vx: 0,
+        vy: -15
+    });
+
+    if (tg.HapticFeedback) tg.HapticFeedback.impactOccurred('medium');
+}
+
+function updateBossProjectiles() {
+    // Boss Bullets
+    for (let i = bossBullets.length - 1; i >= 0; i--) {
+        const b = bossBullets[i];
+        b.x += b.vx;
+        b.y += b.vy;
+        b.el.style.left = `${b.x}px`;
+        b.el.style.top = `${b.y}px`;
+
+        // Col w/ Player
+        const loc = locationsData[selectedLocKey];
+        const sx = loc.scaleX || 1;
+        const sy = loc.scaleY || 1;
+        const playerX = centerX + Math.cos(angle) * ORBIT_RADIUS * sx;
+        const playerY = centerY + Math.sin(angle) * ORBIT_RADIUS * sy;
+
+        if (Math.hypot(b.x - playerX, b.y - playerY) < 30) {
+            gameOver();
+            return;
+        }
+
+        if (b.y > window.innerHeight) {
+            b.el.remove();
+            bossBullets.splice(i, 1);
+        }
+    }
+
+    // Player Projectiles
+    for (let i = playerProjectiles.length - 1; i >= 0; i--) {
+        const p = playerProjectiles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.el.style.left = `${p.x}px`;
+        p.el.style.top = `${p.y}px`;
+
+        // Col w/ Boss (Simple rect check)
+        // Boss is at bossX, Y~80. Width~100.
+        // Check X diff < 60, Y < 140
+        const bossRectX = bossX; // center
+        if (Math.abs(p.x - bossRectX) < 60 && p.y < 140 && p.y > 20) {
+            // HIT!
+            bossHP -= 4; // 25 shots
+            bossHpFill.style.width = `${(bossHP / bossMaxHP) * 100}%`;
+
+            p.el.remove();
+            playerProjectiles.splice(i, 1);
+
+            // Flash red
+            bossEntity.style.filter = "drop-shadow(0 0 10px red) brightness(2)";
+            setTimeout(() => bossEntity.style.filter = "drop-shadow(0 0 20px rgba(255,0,0,0.6))", 50);
+
+            if (bossHP <= 0) {
+                bossVictory();
+            }
+            continue;
+        }
+
+        if (p.y < -50) {
+            p.el.remove();
+            playerProjectiles.splice(i, 1);
+        }
+    }
+}
+
+function bossVictory() {
+    isBossBattle = false;
+
+    // Cleanup
+    bossBullets.forEach(b => b.el.remove());
+    bossBullets = [];
+    playerProjectiles.forEach(p => p.el.remove());
+    playerProjectiles = [];
+
+    bossHud.classList.add('hidden');
+    bossControls.classList.add('hidden');
+    document.getElementById('ui-layer').classList.remove('boss-mode');
+
+    // Reward
+    totalBalance += 1000;
+    score += 500;
+    if (tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
+
+    // Resume standard spawning
+    bulletInterval = setInterval(spawnBullet, currentSpawnRate / timeScale);
+    spawnCoinsCircle();
+}
+
 function gameOver() {
     if (isBonusRound) {
         // If died in bonus round, just return to normal
         exitBonusRound();
         return;
     }
+
+    bossBullets.forEach(b => b.el.remove());
+    playerProjectiles.forEach(p => p.el.remove());
+    bossHud.classList.add('hidden');
+    bossControls.classList.add('hidden');
+    isBossBattle = false;
 
     isPlaying = false;
     if (mysteryBox) {
