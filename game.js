@@ -1364,14 +1364,51 @@ function startBossBattle() {
         trackBoss = bossMusic; // update global ref
     } catch (e) { console.error("Music init error", e); }
 
+    // Hide Orbit Path (User Request)
+    const orbitPath = document.getElementById('orbit-path');
+    if (orbitPath) orbitPath.style.display = 'none';
+
+    // Hide Menu Video
+    if (bgVideo) bgVideo.style.display = 'none';
+
+    // Set Background (Random if Test Mode or safeguard)
+    if (!gameContainer.style.backgroundImage || gameContainer.style.backgroundImage === 'none') {
+        const keys = Object.keys(locationsData).filter(k => locationsData[k].bgImg);
+        const rndKey = keys[Math.floor(Math.random() * keys.length)];
+        const img = locationsData[rndKey].bgImg;
+        gameContainer.style.backgroundImage = `url('${img}')`;
+        gameContainer.style.backgroundSize = 'cover';
+    }
+
+    // Stop Menu Music & others
+    stopMusic(); // Helpers to stop everything first
+
+    // ... (Music Start Logic handled below) ...
+    if (trackBoss) {
+        trackBoss.currentTime = 0;
+        trackBoss.play().catch(e => console.error("Boss music play error:", e));
+    }
+
     bossHP = 100;
     bossMaxHP = 100;
 
-    // Clear existing threats
+    // ... (rest is same)
+
     bullets.forEach(b => b.el.remove());
     bullets = [];
     coins.forEach(c => c.el.remove());
     coins = [];
+    bossBullets.forEach(b => b.el.remove()); // Fix: Clear previous boss bullets
+    bossBullets = [];
+    playerProjectiles.forEach(p => p.el.remove()); // Fix: Clear previous player shots
+    playerProjectiles = [];
+
+    // Reset Inputs
+    keyLeft = false;
+    keyRight = false;
+    joystickActive = false;
+    joystickDeltaX = 0;
+
     if (mysteryBox) { mysteryBox.el.remove(); mysteryBox = null; }
 
     clearInterval(bulletInterval);
@@ -1429,48 +1466,53 @@ function startBossBattle() {
         fireBtn.onclick = (e) => { e.preventDefault(); firePlayerProjectile(); };
     }
 
-    // Joystick Binding
+    // Joystick Binding (Mouse + Touch)
     const joyZone = document.getElementById('joystick-zone');
     const joyKnob = document.getElementById('joystick-knob');
     if (joyZone && joyKnob) {
         let jStartX = 0;
 
-        joyZone.ontouchstart = (e) => {
-            e.preventDefault();
+        const handleStart = (clientX) => {
             joystickActive = true;
-            jStartX = e.touches[0].clientX;
+            jStartX = clientX;
             joyKnob.style.transition = 'none';
         };
 
-        joyZone.ontouchmove = (e) => {
+        const handleMove = (clientX) => {
             if (!joystickActive) return;
-            e.preventDefault();
-            const currentX = e.touches[0].clientX;
-            const diff = currentX - jStartX;
-
-            // Visual Clamp
-            const maxDist = 30;
-            const clampedDiff = Math.max(-maxDist, Math.min(maxDist, diff));
-            joyKnob.style.transform = `translate(calc(-50% + ${clampedDiff}px), -50%)`;
-
+            const diff = clientX - jStartX;
             // Logic Output (-1 to 1)
             joystickDeltaX = diff / 40;
             if (joystickDeltaX > 1) joystickDeltaX = 1;
             if (joystickDeltaX < -1) joystickDeltaX = -1;
+
+            // Visual Limit (40px)
+            const visualDelta = Math.max(-40, Math.min(40, diff));
+            joyKnob.style.transform = `translate(calc(-50% + ${visualDelta}px), -50%)`;
         };
 
-        joyZone.ontouchend = (e) => {
-            e.preventDefault();
+        const handleEnd = () => {
             joystickActive = false;
             joystickDeltaX = 0;
             joyKnob.style.transition = 'transform 0.1s';
             joyKnob.style.transform = `translate(-50%, -50%)`;
         };
+
+        // Touch
+        joyZone.ontouchstart = (e) => { e.preventDefault(); handleStart(e.touches[0].clientX); };
+        joyZone.ontouchmove = (e) => { e.preventDefault(); handleMove(e.touches[0].clientX); };
+        joyZone.ontouchend = (e) => { e.preventDefault(); handleEnd(); };
+
+        // Mouse (PC Support)
+        joyZone.onmousedown = (e) => { e.preventDefault(); handleStart(e.clientX); };
+        // Attach move/up to window to handle dragging out of zone
+        window.onmousemove = (e) => { if (joystickActive) { e.preventDefault(); handleMove(e.clientX); } };
+        window.onmouseup = (e) => { if (joystickActive) { e.preventDefault(); handleEnd(); } };
     }
 
     if (tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('warning');
 
-    console.log("Starting Boss Battle (Robust Mode) v3...");
+    console.log("Starting Boss Battle (Mouse+Touch Fixed)...");
 }
 
 function updateBossBattle() {
@@ -1534,31 +1576,49 @@ function updateBossBattle() {
 }
 
 function spawnBossBullet() {
-    // Nerfed: Only spread when dying (Enrage)
-    const isSpread = bossHP < 30 && Math.random() < 0.5;
     const startX = bossX;
     const startY = bossY + 60; // Bottom of boss
 
-    const createBullet = (angleInRad) => {
+    // Mode Selection:
+    // 1. Spread (Low HP)
+    // 2. Targeted (Prevent Camping)
+    // 3. Normal (Down)
+    const r = Math.random();
+    let mode = 'normal';
+
+    if (bossHP < 30 && r < 0.4) mode = 'spread';
+    else if (r < 0.6) mode = 'target'; // 60% chance to aim at player
+    else mode = 'normal';
+
+    const createBullet = (vx, vy) => {
         const b = document.createElement('div');
         b.className = 'boss-bullet';
         gameContainer.appendChild(b);
-        bossBullets.push({
-            el: b,
-            x: startX,
-            y: startY,
-            vx: Math.sin(angleInRad) * 5, // Slower speed (was 7)
-            vy: Math.cos(angleInRad) * 5
-        });
+        bossBullets.push({ el: b, x: startX, y: startY, vx: vx, vy: vy });
     };
 
-    if (isSpread) {
-        // Angles: 0 (down), -0.3 (left-down), 0.3 (right-down)
-        createBullet(0);
-        createBullet(-0.3);
-        createBullet(0.3);
-    } else {
-        createBullet(0); // Straight down
+    if (mode === 'spread') {
+        const speed = 5;
+        // 3-way
+        createBullet(0, speed); // Down
+        createBullet(-speed * 0.5, speed * 0.86); // Left-ish
+        createBullet(speed * 0.5, speed * 0.86); // Right-ish
+    }
+    else if (mode === 'target') {
+        const speed = 6; // Targeted is slightly faster
+        const dx = playerBossX - startX;
+        const dy = playerBossY - startY;
+        const dist = Math.hypot(dx, dy);
+
+        if (dist > 0) {
+            createBullet((dx / dist) * speed, (dy / dist) * speed);
+        } else {
+            createBullet(0, speed);
+        }
+    }
+    else {
+        // Normal (Wiggle a bit)
+        createBullet((Math.random() - 0.5) * 2, 5);
     }
 }
 
@@ -1693,6 +1753,10 @@ function gameOver() {
     // Show center base again
     const centerBase = document.getElementById('center-base');
     if (centerBase) centerBase.style.display = 'block';
+
+    // Show Orbit Path
+    const orbitPath = document.getElementById('orbit-path');
+    if (orbitPath) orbitPath.style.display = 'block';
 
     isPlaying = false;
     if (mysteryBox) {
