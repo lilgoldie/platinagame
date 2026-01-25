@@ -5,8 +5,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Platina Run</title>
-    <link rel="stylesheet" href="style.css?v=34">
-    <link rel="stylesheet" href="boss.css?v=34">
+    <link rel="stylesheet" href="style.css?v=35">
+    <link rel="stylesheet" href="boss.css?v=35">
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -22,6 +22,9 @@
         <div id="score">0</div>
         <div id="balance">💰 0</div>
         <div id="controls-hint">Tap Left / Right to Move</div>
+        <button id="debug-boss-btn" onclick="startBossBattle()"
+            style="position: absolute; top: 10px; left: 10px; z-index: 999; padding: 5px; opacity: 0.5; font-size: 10px; width: auto;">TEST
+            BOSS</button>
         <div id="start-screen">
             <img src="1769085933769.png" id="menu-avatar" alt="Character"
                 style="width: 100px; height: 100px; filter: drop-shadow(0 0 10px rgba(187, 134, 252, 0.4));">
@@ -100,7 +103,7 @@
     <div id="orbit-path"></div>
     <div id="player" class="hidden"></div>
 </div>
-<script src="game.js?v=34"></script>
+<script src="game.js?v=35"></script>
 </body>
 
 </html>

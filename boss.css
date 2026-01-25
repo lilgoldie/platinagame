@@ -59,6 +59,8 @@
 }
 
 #boss-controls {
+    pointer-events: auto;
+    /* CRITICAL FIX: Re-enable clicks inside the non-interactive UI layer */
     position: absolute;
     bottom: 30px;
     left: 0;
