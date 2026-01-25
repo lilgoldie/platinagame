@@ -1534,7 +1534,8 @@ function updateBossBattle() {
 }
 
 function spawnBossBullet() {
-    const isSpread = Math.random() < 0.4 || bossHP < 40;
+    // Nerfed: Only spread when dying (Enrage)
+    const isSpread = bossHP < 30 && Math.random() < 0.5;
     const startX = bossX;
     const startY = bossY + 60; // Bottom of boss
 
@@ -1546,8 +1547,8 @@ function spawnBossBullet() {
             el: b,
             x: startX,
             y: startY,
-            vx: Math.sin(angleInRad) * 7,
-            vy: Math.cos(angleInRad) * 7 // Downwards if angle 0
+            vx: Math.sin(angleInRad) * 5, // Slower speed (was 7)
+            vy: Math.cos(angleInRad) * 5
         });
     };
 
