@@ -860,7 +860,37 @@ function spawnBullet() {
         // Aim at the predicted coordinate
         bulletAngle = Math.atan2(predY, predX);
     } else {
-        bulletAngle = Math.random() * Math.PI * 2;
+        // CORSAIRS-STYLE SMART AIMING ALGORITHM
+        // 1. Direct Targeting (Punishes AFK/Stationary)
+        // 2. Predictive Targeting (Punishes predictable movement)
+        // 3. Random/Area Denial (Chaos)
+
+        const r = Math.random();
+        // Difficulty scaling: Higher levels = more targeted shots
+        const aimChance = Math.min(0.3 + (currentLevel * 0.05), 0.8); // Cap at 80% aimed shots
+
+        if (r < aimChance) {
+            // TARGETED SHOT
+            let targetType = Math.random();
+
+            if (targetType < 0.5) {
+                // TYPE A: DIRECT SHOT (At current player pos)
+                // Adds a tiny random spread (-10deg to +10deg) so it's not impossible
+                const spread = (Math.random() - 0.5) * 0.2;
+                bulletAngle = angle + spread;
+            } else {
+                // TYPE B: PREDICTIVE SHOT (Where player is going)
+                // Calculate lead time approx
+                const distToPlayer = ORBIT_RADIUS;
+                const bulletTravelTime = distToPlayer / (currentBulletSpeed * timeScale);
+                const leadAngle = angle + (PLAYER_SPEED * direction * bulletTravelTime);
+                const spread = (Math.random() - 0.5) * 0.1;
+                bulletAngle = leadAngle + spread;
+            }
+        } else {
+            // TYPE C: RANDOM SPREAD (Area Denial)
+            bulletAngle = Math.random() * Math.PI * 2;
+        }
     }
 
     // Apply rotation immediately if fireball (optimization: do once)
