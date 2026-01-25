@@ -85,7 +85,7 @@ async function syncUser() {
                     if (!purchasedLocs.includes(id)) purchasedLocs.push(id);
                 });
                 // Save merged back to local
-                localStorage.setItem('platinaPurchasedLocs', JSON.stringify(purchasedLocs));
+                localStorage.setItem(KEY_INVENTORY, JSON.stringify(purchasedLocs));
             }
 
             // Update UI
@@ -306,8 +306,14 @@ const locationsData = {
     }
 };
 
-let purchasedLocs = JSON.parse(localStorage.getItem('platinaPurchasedLocs')) || ['liga'];
-let selectedLocKey = localStorage.getItem('platinaSelectedLoc') || 'liga';
+// Storage Keys
+const userSuffix = tgUser ? `_${tgUser.id}` : '';
+const KEY_INVENTORY = `platinaPurchasedLocs${userSuffix}`;
+const KEY_SELECTED_LOC = `platinaSelectedLoc${userSuffix}`;
+const KEY_SELECTED_SKIN = `platinaSelectedSkin${userSuffix}`;
+
+let purchasedLocs = JSON.parse(localStorage.getItem(KEY_INVENTORY)) || ['liga', 'skin_default'];
+let selectedLocKey = localStorage.getItem(KEY_SELECTED_LOC) || 'liga';
 
 const locationsScreen = document.getElementById('locations-screen');
 const locationsList = document.getElementById('locations-list');
@@ -379,7 +385,7 @@ function renderLocations() {
 // Global scope for onclick
 window.selectLocation = (id) => {
     selectedLocKey = id;
-    localStorage.setItem('platinaSelectedLoc', id);
+    localStorage.setItem(KEY_SELECTED_LOC, id);
     if (tg.HapticFeedback) tg.HapticFeedback.selectionChanged();
     renderLocations();
 };
@@ -392,8 +398,8 @@ window.buyLocation = (id) => {
         purchasedLocs.push(id);
 
         // Save
-        localStorage.setItem('platinaBalance', totalBalance);
-        localStorage.setItem('platinaPurchasedLocs', JSON.stringify(purchasedLocs));
+        localStorage.setItem(`platinaBalance${userSuffix}`, totalBalance);
+        localStorage.setItem(KEY_INVENTORY, JSON.stringify(purchasedLocs));
 
         // Update UI
         totalBalanceEl.innerText = totalBalance;
@@ -427,11 +433,11 @@ const skinsData = [
     { id: 'skin_neo', name: 'Neo', price: 1000000, img: 'skin_neo.png' }
 ];
 
-let selectedSkinKey = localStorage.getItem('platinaSelectedSkin') || 'skin_default';
+let selectedSkinKey = localStorage.getItem(KEY_SELECTED_SKIN) || 'skin_default';
 // Ensure default skin is owned (add to inventory if missing)
 if (!purchasedLocs.includes('skin_default')) {
     purchasedLocs.push('skin_default');
-    localStorage.setItem('platinaPurchasedLocs', JSON.stringify(purchasedLocs));
+    localStorage.setItem(KEY_INVENTORY, JSON.stringify(purchasedLocs));
 }
 
 const skinsBtn = document.getElementById('skins-btn');
@@ -524,7 +530,7 @@ window.buySkin = (id) => {
 
         // Save
         if (tgUser) localStorage.setItem(`platinaBalance_${tgUser.id}`, totalBalance);
-        localStorage.setItem('platinaPurchasedLocs', JSON.stringify(purchasedLocs));
+        localStorage.setItem(KEY_INVENTORY, JSON.stringify(purchasedLocs));
 
         // UI
         totalBalanceEl.innerText = totalBalance;
@@ -543,7 +549,7 @@ window.buySkin = (id) => {
 
 window.selectSkin = (id) => {
     selectedSkinKey = id;
-    localStorage.setItem('platinaSelectedSkin', id);
+    localStorage.setItem(KEY_SELECTED_SKIN, id);
     if (tg.HapticFeedback) tg.HapticFeedback.selectionChanged();
     updateMenuAvatar();
     renderSkinCard();
