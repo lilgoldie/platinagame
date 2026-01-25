@@ -155,22 +155,20 @@ document.addEventListener('DOMContentLoaded', () => {
 // ---------------------------------
 // ---------------------------------
 
-// Try to autoplay music immediately (for Telegram/some browsers)
+// Initialize Audio Objects Immediately
 try {
-    const tempAudio = new Audio('aston.mp3');
-    tempAudio.loop = true;
-    tempAudio.volume = 0.5;
-    tempAudio.play().then(() => {
-        // If successful, set it as our menu track
-        trackMenu = tempAudio;
+    trackMenu = new Audio('aston.mp3'); trackMenu.loop = true; trackMenu.volume = 0.5;
+    track1 = new Audio('liga.mp3'); track1.loop = true; track1.volume = 0.5;
+    track2 = new Audio('matrix_music.mp3'); track2.loop = true; track2.volume = 0.5;
+    trackBoss = new Audio('bossfight.mp3'); trackBoss.loop = true; trackBoss.volume = 0.6;
+
+    // Try to auto-play menu music
+    trackMenu.play().then(() => {
         audioLoaded = true;
-        // Load others in background
-        track1 = new Audio('liga.mp3'); track1.loop = true; track1.volume = 0.5;
-        track2 = new Audio('matrix_music.mp3'); track2.loop = true; track2.volume = 0.5;
     }).catch(e => {
-        console.log("Autoplay blocked, waiting for click");
+        console.log("Autoplay blocked, waiting for interaction");
     });
-} catch (e) { }
+} catch (e) { console.error("Audio init error", e); }
 
 const player = document.getElementById('player');
 const gameContainer = document.getElementById('game-container');
@@ -1266,17 +1264,40 @@ function startBossBattle() {
     bossHud.classList.remove('hidden');
     bossControls.classList.remove('hidden');
 
-    // Reset Player to bottom hemisphere safe spot
-    angle = Math.PI / 2;
+    // Reset Player angle to start safe? Or keep current? Keep current for flow.
+    // angle = Math.PI / 2; 
 
-    // Hide center base during fight to focus on boss
+    // Enable standard controls
+    if (bossMoveBtn) bossMoveBtn.style.display = 'none';
+    if (bossFireBtn) bossFireBtn.style.display = 'flex';
+
+    // CENTERALIZED BOSS LOGIC
+    // Hide center base
     const centerBase = document.getElementById('center-base');
     if (centerBase) centerBase.style.display = 'none';
+
+    // Hide Boss HUD Image (He is in center now)
+    const bossHudImg = document.getElementById('boss-entity');
+    if (bossHudImg) bossHudImg.style.display = 'none'; // Only show HP bar
+
+    // Create Center Boss Sprite if not exists/managed by CSS? 
+    // We'll just position the 'boss-entity' in center via JS for now, or use a new element?
+    // Let's re-use 'boss-entity' but move it to center container?
+    // Easier: Just manipulate boss-entity styles in updateBossBattle to be center.
+    if (bossHudImg) {
+        bossHudImg.style.display = 'block';
+        bossHudImg.style.top = '50%';
+        bossHudImg.style.left = '50%';
+        bossHudImg.style.transform = 'translate(-50%, -50%)';
+        bossHudImg.style.position = 'absolute';
+        bossHudImg.style.width = '120px'; // Bigger
+        bossHudImg.style.height = '120px';
+        bossHudImg.style.zIndex = '10'; // Above background, below player
+    }
 
     // Visuals
     if (tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('warning');
 
-    // Music Switch
     // Music Switch
     console.log("Starting Boss Music...");
     if (track1) {
@@ -1291,21 +1312,23 @@ function startBossBattle() {
 }
 
 function updateBossBattle() {
-    // 1. Move Boss (Sine wave)
-    bossX = centerX + Math.sin(Date.now() / 800) * (window.innerWidth / 3);
+    // 1. Move Boss (Chaotic Orbit / Evasion)
+    const t = Date.now();
+    // Lissajous-like movement to be annoying
+    const offsetX = Math.sin(t * 0.002) * 50 + Math.cos(t * 0.005) * 20;
+    const offsetY = Math.cos(t * 0.003) * 30 + Math.sin(t * 0.008) * 15;
+
+    bossX = centerX + offsetX;
+    bossY = centerY + offsetY;
+
+    // Update Boss Sprite Position
     bossEntity.style.left = `${bossX}px`;
+    bossEntity.style.top = `${bossY}px`;
+    // Note: CSS transform translate(-50%, -50%) handles centering on the coord
 
-    // 2. Move Player (Restricted to Bottom Hemisphere: 0 to PI)
+    // 2. Move Player (Full 360 Orbit)
     angle += PLAYER_SPEED * direction * timeScale;
-
-    // Clamp and Bounce
-    if (angle < 0) {
-        angle = 0;
-        direction = 1; // Force Right
-    } else if (angle > Math.PI) {
-        angle = Math.PI;
-        direction = -1; // Force Left
-    }
+    // No clamps! Freedom!
 
     const loc = locationsData[selectedLocKey];
     const sx = loc.scaleX || 1;
@@ -1332,12 +1355,11 @@ function updateBossBattle() {
 }
 
 function spawnBossBullet() {
-    // pattern: 1 direct, or 3 spread?
-    // Let's make it exciting: 30% chance for shotgun spread
-    const isSpread = Math.random() < 0.3 || bossHP < 50; // Angry boss spams spread
+    const isSpread = Math.random() < 0.4 || bossHP < 40;
 
+    // Shoot FROM Dynamic Boss Position
     const startX = bossX;
-    const startY = 140;
+    const startY = bossY;
 
     // Target Player
     const loc = locationsData[selectedLocKey];
@@ -1347,7 +1369,7 @@ function spawnBossBullet() {
     const playerY = centerY + Math.sin(angle) * ORBIT_RADIUS * sy;
 
     const baseAngle = Math.atan2(playerY - startY, playerX - startX);
-    const speed = 7 * timeScale;
+    const speed = 6 * timeScale; // Slower bullets from center require more dodging skills
 
     const createBullet = (angleOffset) => {
         const b = document.createElement('div');
@@ -1364,16 +1386,19 @@ function spawnBossBullet() {
 
     if (isSpread) {
         createBullet(0);
-        createBullet(-0.3); // ~15 degrees
-        createBullet(0.3);
+        createBullet(-0.4);
+        createBullet(0.4);
+        createBullet(-0.8);
+        createBullet(0.8); // 5-way spread for epicness?
     } else {
         createBullet(0);
+        // Maybe rapid fire single shots?
     }
 }
 
 function firePlayerProjectile() {
     if (!isBossBattle) return;
-    if (Date.now() - lastPlayerShot < 200) return; // Faster fire rate
+    if (Date.now() - lastPlayerShot < 150) return; // Very Fast fire rate
 
     lastPlayerShot = Date.now();
 
@@ -1387,14 +1412,12 @@ function firePlayerProjectile() {
     const playerX = centerX + Math.cos(angle) * ORBIT_RADIUS * sx;
     const playerY = centerY + Math.sin(angle) * ORBIT_RADIUS * sy;
 
-    // FIX: Aim DIRECTLY at Boss (Auto-Aim) instead of dumb "Up"
-    // Boss Center approx: bossX, 80 (top)
-    // Actually bossY is defined global = 80
+    // Shoot INWARDS (Towards Dynamic Boss)
     const targetX = bossX;
-    const targetY = 80 + 60; // Center of boss roughly (top + half height)
+    const targetY = bossY;
 
     const angleToBoss = Math.atan2(targetY - playerY, targetX - playerX);
-    const speed = 18; // Fast plasma
+    const speed = 20;
 
     playerProjectiles.push({
         el: p,
@@ -1404,7 +1427,7 @@ function firePlayerProjectile() {
         vy: Math.sin(angleToBoss) * speed
     });
 
-    if (tg.HapticFeedback) tg.HapticFeedback.impactOccurred('medium');
+    if (tg.HapticFeedback) tg.HapticFeedback.impactOccurred('light');
 }
 
 function updateBossProjectiles() {
@@ -1442,20 +1465,19 @@ function updateBossProjectiles() {
         p.el.style.left = `${p.x}px`;
         p.el.style.top = `${p.y}px`;
 
-        // Col w/ Boss (Simple rect check)
-        // Boss is at bossX, Y~80. Width~100.
-        // Check X diff < 60, Y < 140
-        const bossRectX = bossX; // center
-        if (Math.abs(p.x - bossRectX) < 60 && p.y < 140 && p.y > 20) {
+        // Col w/ Boss (Circle Check against dynamic pos)
+        const distToBoss = Math.hypot(p.x - bossX, p.y - bossY);
+
+        if (distToBoss < 60) {
             // HIT!
-            bossHP -= 4; // 25 shots
+            bossHP -= 4;
             bossHpFill.style.width = `${(bossHP / bossMaxHP) * 100}%`;
 
             p.el.remove();
             playerProjectiles.splice(i, 1);
 
             // Flash red
-            bossEntity.style.filter = "drop-shadow(0 0 10px red) brightness(2)";
+            bossEntity.style.filter = "drop-shadow(0 0 30px red) brightness(2)";
             setTimeout(() => bossEntity.style.filter = "drop-shadow(0 0 20px rgba(255,0,0,0.6))", 50);
 
             if (bossHP <= 0) {
