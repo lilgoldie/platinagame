@@ -1247,6 +1247,11 @@ const bossHpFill = document.getElementById('boss-hp-fill');
 function startBossBattle() {
     isBossBattle = true;
     bossBattleOccurred = true;
+
+    // Play Music Immediately (Robustness)
+    if (track1) { track1.pause(); track1.currentTime = 0; }
+    if (trackBoss) { trackBoss.currentTime = 0; trackBoss.play().catch(e => console.error(e)); }
+
     bossHP = 100;
     bossMaxHP = 100;
 
@@ -1297,7 +1302,7 @@ function startBossBattle() {
 
     // Player Position (Fixed Bottom Line - Start in Middle)
     playerBossX = centerX;
-    playerBossY = window.innerHeight - 120;
+    playerBossY = window.innerHeight - 220;
 
     // Reset standard player visual
     player.style.transform = 'translate(-50%, -50%) rotate(0deg)';
@@ -1307,50 +1312,56 @@ function startBossBattle() {
 
     // Music Switch
     console.log("Starting Boss Music...");
-    if (track1) { track1.pause(); track1.currentTime = 0; }
-    if (trackBoss) { trackBoss.currentTime = 0; trackBoss.play().catch(e => console.error(e)); }
+    // Music started at function top
 }
 
 function updateBossBattle() {
-    // 1. Move Boss (Linear X with Sine speed)
-    const t = Date.now();
-    // Move left-right across screen width
-    // Amplitude = window.width/2 - padding
-    const amp = (window.innerWidth / 2) - 60;
-    bossX = centerX + Math.sin(t * 0.0015) * amp;
-    bossY = 100; // Fixed Top
+    try {
+        // 1. Move Boss (Linear X with Sine speed)
+        const t = Date.now();
+        const amp = (window.innerWidth / 2) - 60;
+        bossX = centerX + Math.sin(t * 0.002) * amp;
+        bossY = 100; // Fixed Top
 
-    bossEntity.style.left = `${bossX}px`;
-    bossEntity.style.top = `${bossY}px`;
+        if (bossEntity) {
+            bossEntity.style.left = `${bossX}px`;
+            bossEntity.style.top = `${bossY}px`;
+        }
 
-    // 2. Move Player (Linear X)
-    let moveDir = 0;
-    if (joystickActive) {
-        moveDir = joystickDeltaX;
-    } else {
-        if (keyLeft) moveDir = -1;
-        if (keyRight) moveDir = 1;
+        // 2. Move Player (Linear X)
+        let moveDir = 0;
+        if (joystickActive) { // joystickActive is global boolean
+            moveDir = joystickDeltaX;
+        } else {
+            if (keyLeft) moveDir = -1;
+            if (keyRight) moveDir = 1;
+        }
+
+        const speed = 10 * timeScale;
+        playerBossX += moveDir * speed;
+
+        // Clamp to screen
+        if (playerBossX < 30) playerBossX = 30;
+        if (playerBossX > window.innerWidth - 30) playerBossX = window.innerWidth - 30;
+
+        // Update Player Visuals
+        if (player) {
+            player.style.left = `${playerBossX}px`;
+            player.style.top = `${playerBossY}px`;
+            player.style.transform = 'translate(-50%, -50%) rotate(0deg)';
+        }
+
+        // 3. Boss Shoots
+        if (Date.now() - lastBossShot > 800) {
+            spawnBossBullet();
+            lastBossShot = Date.now();
+        }
+
+        // 4. Update Projectiles
+        updateBossProjectiles();
+    } catch (e) {
+        console.error("Boss Update Error:", e);
     }
-
-    const speed = 10 * timeScale; // Pixels per frame
-    playerBossX += moveDir * speed;
-
-    // Clamp to screen
-    if (playerBossX < 30) playerBossX = 30;
-    if (playerBossX > window.innerWidth - 30) playerBossX = window.innerWidth - 30;
-
-    player.style.left = `${playerBossX}px`;
-    player.style.top = `${playerBossY}px`;
-    player.style.transform = 'translate(-50%, -50%) rotate(0deg)';
-
-    // 3. Boss Shoots
-    if (Date.now() - lastBossShot > 800) {
-        spawnBossBullet();
-        lastBossShot = Date.now();
-    }
-
-    // 4. Update Projectiles
-    updateBossProjectiles();
 }
 
 function spawnBossBullet() {
@@ -1469,8 +1480,7 @@ function bossVictory() {
     bulletInterval = setInterval(spawnBullet, currentSpawnRate / timeScale);
     spawnCoinsCircle();
 
-    // Music Resume
-    // Music Resume
+    // Music handled at start now
     if (trackBoss) {
         trackBoss.pause();
         trackBoss.currentTime = 0;
