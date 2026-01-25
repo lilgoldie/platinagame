@@ -1325,11 +1325,17 @@ const bossHpFill = document.getElementById('boss-hp-fill');
 // Make globally accessible for HTML button
 window.startBossBattle = startBossBattle;
 
+let playerImmunityUntil = 0; // State variable
+
 function startBossBattle() {
     console.log("Starting Boss Battle via JS...");
     isBossBattle = true;
     bossBattleOccurred = true;
     isPlaying = true; // FORCE GAME STATE
+
+    // Give 2 seconds immunity at start
+    playerImmunityUntil = Date.now() + 2000;
+
 
     // Ensure Loop is running for updates
     cancelAnimationFrame(gameLoopId);
@@ -1505,6 +1511,13 @@ function updateBossBattle() {
             player.style.left = `${playerBossX}px`;
             player.style.top = `${playerBossY}px`;
             player.style.transform = 'translate(-50%, -50%) rotate(0deg)';
+
+            // Visual Immunity
+            if (Date.now() < playerImmunityUntil) {
+                player.style.opacity = (Math.floor(Date.now() / 100) % 2 === 0) ? '0.5' : '1';
+            } else {
+                player.style.opacity = '1';
+            }
         }
 
         // 3. Boss Shoots
@@ -1578,8 +1591,13 @@ function updateBossProjectiles() {
         b.el.style.top = `${b.y}px`;
 
         // Rect Collision Player (approx 60x60)
-        if (Math.abs(b.x - playerBossX) < 30 && Math.abs(b.y - playerBossY) < 30) {
-            gameOver(); return;
+        // Check immunity
+        if (Date.now() < playerImmunityUntil) {
+            // Blink effect is handled in player update
+        } else {
+            if (Math.abs(b.x - playerBossX) < 30 && Math.abs(b.y - playerBossY) < 30) {
+                gameOver(); return;
+            }
         }
         if (b.y > window.innerHeight) { b.el.remove(); bossBullets.splice(i, 1); }
     }
