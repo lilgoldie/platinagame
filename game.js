@@ -1269,6 +1269,10 @@ function startBossBattle() {
     // Reset Player to bottom hemisphere safe spot
     angle = Math.PI / 2;
 
+    // Hide center base during fight to focus on boss
+    const centerBase = document.getElementById('center-base');
+    if (centerBase) centerBase.style.display = 'none';
+
     // Visuals
     if (tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('warning');
 
@@ -1458,6 +1462,11 @@ function bossVictory() {
     score += 500;
     if (tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
 
+
+    // Show center base again
+    const centerBase = document.getElementById('center-base');
+    if (centerBase) centerBase.style.display = 'block';
+
     // Resume standard spawning
     bulletInterval = setInterval(spawnBullet, currentSpawnRate / timeScale);
     spawnCoinsCircle();
@@ -1479,6 +1488,10 @@ function gameOver() {
     bossHud.classList.add('hidden');
     bossControls.classList.add('hidden');
     isBossBattle = false;
+
+    // Show center base again
+    const centerBase = document.getElementById('center-base');
+    if (centerBase) centerBase.style.display = 'block';
 
     isPlaying = false;
     if (mysteryBox) {
