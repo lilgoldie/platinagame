@@ -1282,8 +1282,17 @@ function updateBossBattle() {
     bossX = centerX + Math.sin(Date.now() / 800) * (window.innerWidth / 3);
     bossEntity.style.left = `${bossX}px`;
 
-    // 2. Move Player (Full orbit allowed, but controls are different)
+    // 2. Move Player (Restricted to Bottom Hemisphere: 0 to PI)
     angle += PLAYER_SPEED * direction * timeScale;
+
+    // Clamp and Bounce
+    if (angle < 0) {
+        angle = 0;
+        direction = 1; // Force Right
+    } else if (angle > Math.PI) {
+        angle = Math.PI;
+        direction = -1; // Force Left
+    }
 
     const loc = locationsData[selectedLocKey];
     const sx = loc.scaleX || 1;
