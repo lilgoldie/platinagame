@@ -204,6 +204,7 @@ let mysteryBox = null;
 let isBonusRound = false;
 let savedState = null;
 let bonusTimeout = null;
+let mysteryBoxAttempted = false;
 let gameLoopId;
 let bulletInterval;
 let coinInterval;
@@ -868,6 +869,7 @@ function spawnBullet() {
 const TOTAL_COINS = 24; // How many coins in the circle
 
 function spawnCoinsCircle() {
+    mysteryBoxAttempted = false; // Reset for new wave
     // Fill the orbit with coins evenly spaced
     for (let i = 0; i < TOTAL_COINS; i++) {
         const coin = document.createElement('div');
@@ -965,227 +967,209 @@ function gameLoop() {
             if (tgUser) localStorage.setItem(`platinaBalance_${tgUser.id}`, totalBalance);
             if (tg.HapticFeedback) tg.HapticFeedback.impactOccurred('light');
         }
-    }
 
-    // Level Complete / Respawn Coins
-    if (coinsActive === 0 && coins.length > 0) {
-        // Clear old coins completely
-        coins.forEach(c => c.el.remove());
-        coins = [];
+        // Mid-Wave Mystery Box Check
+        // Spawn when few coins left (5-8)
+        if (coinsActive > 0 && coinsActive <= 8 && !mysteryBoxAttempted && !isBonusRound && !mysteryBox) {
+            mysteryBoxAttempted = true;
+            if (Math.random() < 0.2) { // 20% Change
+                spawnMysteryBox();
+            }
+        }
 
-        // Bonus points - REMOVED per request
-        // score += 50;
-        // totalBalance += 50;
-        scoreEl.innerText = score;
-        balanceEl.innerText = `💰 ${totalBalance}`;
-        if (tgUser) localStorage.setItem(`platinaBalance_${tgUser.id}`, totalBalance);
+        // Level Complete / Respawn Coins
+        if (coinsActive === 0 && coins.length > 0) {
+            // Clear old coins completely
+            coins.forEach(c => c.el.remove());
+            coins = [];
 
-        // Background change check REMOVED (Legacy Level 2 logic)
-        // Now handled by selected Location
-        /*
-        if (score >= 500) {
-            gameContainer.classList.add('night-mode');
-            // ...
-        } */
+            // Bonus points - REMOVED per request
+            // score += 50;
+            // totalBalance += 50;
+            scoreEl.innerText = score;
+            balanceEl.innerText = `💰 ${totalBalance}`;
+            if (tgUser) localStorage.setItem(`platinaBalance_${tgUser.id}`, totalBalance);
 
-        // Limit max speed to avoid glitched physics
-        if (currentBulletSpeed > 15) currentBulletSpeed = 15;
-        if (currentSpawnRate < 200) currentSpawnRate = 200;
+            // Background change check REMOVED (Legacy Level 2 logic)
+            // Now handled by selected Location
+            /*
+            if (score >= 500) {
+                gameContainer.classList.add('night-mode');
+                // ...
+            } */
 
-        updateLevel(); // Ramp up difficulty
+            // Limit max speed to avoid glitched physics
+            if (currentBulletSpeed > 15) currentBulletSpeed = 15;
+            if (currentSpawnRate < 200) currentSpawnRate = 200;
 
-        // Respawn Logic
-        // Check Mystery Box Spawn (20% chance)
-        const spawnBox = Math.random() < 0.2 && !isBonusRound && !mysteryBox;
+            updateLevel(); // Ramp up difficulty
 
-        if (spawnBox) {
-            spawnMysteryBox();
+            // Clear mystery box if player finished level without picking it
+            if (mysteryBox) {
+                mysteryBox.el.remove();
+                mysteryBox = null;
+            }
 
-            // DELAY Coins spawn to give player time to pick box "where there are no coins"
-            // Box lasts 3 seconds. Then coins appear and box vanishes (missed opportunity).
-            setTimeout(() => {
-                // If box is still there (not picked up), remove it and spawn coins
-                if (mysteryBox) {
-                    mysteryBox.el.style.transform = 'scale(0)'; // visual shrink
-                    setTimeout(() => {
-                        if (mysteryBox) {
-                            mysteryBox.el.remove();
-                            mysteryBox = null;
-                        }
-                    }, 200);
-                    spawnCoinsCircle(); // Resume game flow
-                } else {
-                    // Box was picked up? 
-                    // If picked up, isBonusRound is true. bonus round handles its own return.
-                    // But if we just entered bonus round, we don't spawn coins on the OLD level yet.
-                    // When returning from bonus round, it calls startGame(true), which spawns coins.
-                    // So we don't need to do anything here if box is gone (null).
-                }
-            }, 3000);
-
-        } else {
-            // No box, instant respawn
             spawnCoinsCircle();
         }
+
+        // Check Mystery Box Collision
+        if (mysteryBox) {
+            const loc = locationsData[selectedLocKey];
+            const sx = loc.scaleX || 1;
+            const sy = loc.scaleY || 1;
+            const playerX = centerX + Math.cos(angle) * ORBIT_RADIUS * sx;
+            const playerY = centerY + Math.sin(angle) * ORBIT_RADIUS * sy;
+
+            const dist = Math.hypot(mysteryBox.x - playerX, mysteryBox.y - playerY);
+            if (dist < 40) {
+                enterBonusRound();
+            }
+        }
+
+        gameLoopId = requestAnimationFrame(gameLoop);
     }
 
-    // Check Mystery Box Collision
-    if (mysteryBox) {
+    function spawnMysteryBox() {
+        if (mysteryBox) mysteryBox.el.remove();
+
+        // Position: Behind the player (approx 45 degrees back)
+        // We check where player WAS or simply put it relative to current angle but backwards
+        const spawnAngle = angle - (direction * Math.PI / 4);
+
         const loc = locationsData[selectedLocKey];
         const sx = loc.scaleX || 1;
         const sy = loc.scaleY || 1;
-        const playerX = centerX + Math.cos(angle) * ORBIT_RADIUS * sx;
-        const playerY = centerY + Math.sin(angle) * ORBIT_RADIUS * sy;
 
-        const dist = Math.hypot(mysteryBox.x - playerX, mysteryBox.y - playerY);
-        if (dist < 40) {
-            enterBonusRound();
+        const x = centerX + Math.cos(spawnAngle) * ORBIT_RADIUS * sx;
+        const y = centerY + Math.sin(spawnAngle) * ORBIT_RADIUS * sy;
+
+        const el = document.createElement('div');
+        el.className = 'mystery-box';
+        el.innerText = '?';
+        el.style.left = x + 'px';
+        el.style.top = y + 'px';
+        // Match orbit styling visually
+        // el.style.transform = `translate(-50%, -50%) scale(${sx}, ${sy})`; // Scale handled in CSS animation, might conflict. Just pos.
+
+        gameContainer.appendChild(el);
+        mysteryBox = { el, x, y };
+    }
+
+    function enterBonusRound() {
+        if (isBonusRound) return;
+        if (mysteryBox) {
+            mysteryBox.el.remove();
+            mysteryBox = null;
         }
+
+        isBonusRound = true;
+
+        // Save State
+        savedState = {
+            loc: selectedLocKey,
+            level: currentLevel,
+            speed: currentBulletSpeed,
+            rate: currentSpawnRate,
+            score: score, // score persists but we might need it for logic? No.
+            bullets: [...bullets] // Actually we clear bullets anyway
+        };
+
+        // Pick Random Location
+        const keys = Object.keys(locationsData);
+        const randomKey = keys[Math.floor(Math.random() * keys.length)];
+        selectedLocKey = randomKey;
+
+        // Apply Bonus Modifiers
+        currentBulletSpeed *= 2;
+        // If rate is time (ms), divide by 2 to make faster. 
+        currentSpawnRate /= 2;
+
+        // Visuals & Setup
+        startGame(true); // restart with new loc, passing 'keepScore' flag implicitly by not resetting score var which is global
+
+        // Notify user
+        if (tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
+        // Maybe an overlay or flash?
+
+        // Set Timeout 30s
+        bonusTimeout = setTimeout(() => {
+            exitBonusRound();
+        }, 30000);
     }
 
-    gameLoopId = requestAnimationFrame(gameLoop);
-}
+    function exitBonusRound() {
+        if (!isBonusRound) return;
+        if (bonusTimeout) clearTimeout(bonusTimeout);
 
-function spawnMysteryBox() {
-    if (mysteryBox) mysteryBox.el.remove();
+        isBonusRound = false;
 
-    // Position: Behind the player (approx 45 degrees back)
-    // We check where player WAS or simply put it relative to current angle but backwards
-    const spawnAngle = angle - (direction * Math.PI / 4);
+        // Restore
+        selectedLocKey = savedState.loc;
+        currentLevel = savedState.level;
+        currentBulletSpeed = savedState.speed; // Restores original diff
+        currentSpawnRate = savedState.rate;
 
-    const loc = locationsData[selectedLocKey];
-    const sx = loc.scaleX || 1;
-    const sy = loc.scaleY || 1;
+        startGame(true); // Restart back at old location
 
-    const x = centerX + Math.cos(spawnAngle) * ORBIT_RADIUS * sx;
-    const y = centerY + Math.sin(spawnAngle) * ORBIT_RADIUS * sy;
-
-    const el = document.createElement('div');
-    el.className = 'mystery-box';
-    el.innerText = '?';
-    el.style.left = x + 'px';
-    el.style.top = y + 'px';
-    // Match orbit styling visually
-    // el.style.transform = `translate(-50%, -50%) scale(${sx}, ${sy})`; // Scale handled in CSS animation, might conflict. Just pos.
-
-    gameContainer.appendChild(el);
-    mysteryBox = { el, x, y };
-}
-
-function enterBonusRound() {
-    if (isBonusRound) return;
-    if (mysteryBox) {
-        mysteryBox.el.remove();
-        mysteryBox = null;
+        // No multipliers anymore
     }
 
-    isBonusRound = true;
+    function gameOver() {
+        if (isBonusRound) {
+            // If died in bonus round, just return to normal
+            exitBonusRound();
+            return;
+        }
 
-    // Save State
-    savedState = {
-        loc: selectedLocKey,
-        level: currentLevel,
-        speed: currentBulletSpeed,
-        rate: currentSpawnRate,
-        score: score, // score persists but we might need it for logic? No.
-        bullets: [...bullets] // Actually we clear bullets anyway
-    };
+        isPlaying = false;
+        if (mysteryBox) {
+            mysteryBox.el.remove();
+            mysteryBox = null;
+        }
+        clearInterval(bulletInterval);
+        clearInterval(coinInterval);
+        cancelAnimationFrame(gameLoopId);
+        stopMusic();
 
-    // Pick Random Location
-    const keys = Object.keys(locationsData);
-    const randomKey = keys[Math.floor(Math.random() * keys.length)];
-    selectedLocKey = randomKey;
+        finalScoreEl.innerText = score;
+        totalBalanceEl.innerText = totalBalance; // Update menu balance
+        gameOverScreen.classList.remove('hidden');
+        if (tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('error');
 
-    // Apply Bonus Modifiers
-    currentBulletSpeed *= 2;
-    // If rate is time (ms), divide by 2 to make faster. 
-    currentSpawnRate /= 2;
+        // Hide game balance, show in menu/gameover
+        balanceEl.classList.add('hidden');
 
-    // Visuals & Setup
-    startGame(true); // restart with new loc, passing 'keepScore' flag implicitly by not resetting score var which is global
-
-    // Notify user
-    if (tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
-    // Maybe an overlay or flash?
-
-    // Set Timeout 30s
-    bonusTimeout = setTimeout(() => {
-        exitBonusRound();
-    }, 30000);
-}
-
-function exitBonusRound() {
-    if (!isBonusRound) return;
-    if (bonusTimeout) clearTimeout(bonusTimeout);
-
-    isBonusRound = false;
-
-    // Restore
-    selectedLocKey = savedState.loc;
-    currentLevel = savedState.level;
-    currentBulletSpeed = savedState.speed; // Restores original diff
-    currentSpawnRate = savedState.rate;
-
-    startGame(true); // Restart back at old location
-
-    // No multipliers anymore
-}
-
-function gameOver() {
-    if (isBonusRound) {
-        // If died in bonus round, just return to normal
-        exitBonusRound();
-        return;
+        saveProgress(); // Submit score and balance to server
     }
 
-    isPlaying = false;
-    if (mysteryBox) {
-        mysteryBox.el.remove();
-        mysteryBox = null;
+    function returnToMenu() {
+        isPlaying = false;
+        clearInterval(bulletInterval);
+        clearInterval(coinInterval);
+        cancelAnimationFrame(gameLoopId);
+
+        // Play Menu Music
+        playMusic(trackMenu);
+
+        // Clear entities
+        bullets.forEach(b => b.el.remove());
+        coins.forEach(c => c.el.remove());
+        bullets = [];
+        coins = [];
+
+        // Show menu, hide game over
+        gameOverScreen.classList.add('hidden');
+        startScreen.classList.remove('hidden');
+        gameContainer.classList.remove('night-mode');
+
+        // Show Menu Video
+        if (bgVideo) bgVideo.style.display = 'block';
+
+        // Hide player and balance
+        player.classList.add('hidden');
+        balanceEl.classList.add('hidden');
+
+        // Update menu balance
+        totalBalanceEl.innerText = totalBalance;
     }
-    clearInterval(bulletInterval);
-    clearInterval(coinInterval);
-    cancelAnimationFrame(gameLoopId);
-    stopMusic();
-
-    finalScoreEl.innerText = score;
-    totalBalanceEl.innerText = totalBalance; // Update menu balance
-    gameOverScreen.classList.remove('hidden');
-    if (tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('error');
-
-    // Hide game balance, show in menu/gameover
-    balanceEl.classList.add('hidden');
-
-    saveProgress(); // Submit score and balance to server
-}
-
-function returnToMenu() {
-    isPlaying = false;
-    clearInterval(bulletInterval);
-    clearInterval(coinInterval);
-    cancelAnimationFrame(gameLoopId);
-
-    // Play Menu Music
-    playMusic(trackMenu);
-
-    // Clear entities
-    bullets.forEach(b => b.el.remove());
-    coins.forEach(c => c.el.remove());
-    bullets = [];
-    coins = [];
-
-    // Show menu, hide game over
-    gameOverScreen.classList.add('hidden');
-    startScreen.classList.remove('hidden');
-    gameContainer.classList.remove('night-mode');
-
-    // Show Menu Video
-    if (bgVideo) bgVideo.style.display = 'block';
-
-    // Hide player and balance
-    player.classList.add('hidden');
-    balanceEl.classList.add('hidden');
-
-    // Update menu balance
-    totalBalanceEl.innerText = totalBalance;
-}
