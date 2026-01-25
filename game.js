@@ -1301,301 +1301,244 @@ function startBossBattle() {
     // Music Switch
     console.log("Starting Boss Music...");
     if (track1) {
-        track1.pause();
-        track1.currentTime = 0; // Reset main track so it starts fresh later? Or just pause.
-    }
-    // Force play boss music
-    if (trackBoss) {
-        trackBoss.currentTime = 0;
-        trackBoss.play().catch(e => console.error("Boss music play failed", e));
-    }
-}
-
-function updateBossBattle() {
-    // 1. Move Boss (Chaotic Orbit / Evasion)
-    const t = Date.now();
-    // Lissajous-like movement to be annoying
-    const offsetX = Math.sin(t * 0.002) * 50 + Math.cos(t * 0.005) * 20;
-    const offsetY = Math.cos(t * 0.003) * 30 + Math.sin(t * 0.008) * 15;
-
-    bossX = centerX + offsetX;
-    bossY = centerY + offsetY;
-
-    // Update Boss Sprite Position
-    bossEntity.style.left = `${bossX}px`;
-    bossEntity.style.top = `${bossY}px`;
-    // Note: CSS transform translate(-50%, -50%) handles centering on the coord
-
-    // 2. Move Player (Full 360 Orbit)
-    angle += PLAYER_SPEED * direction * timeScale;
-    // No clamps! Freedom!
-
-    const loc = locationsData[selectedLocKey];
-    const sx = loc.scaleX || 1;
-    const sy = loc.scaleY || 1;
-    const playerX = centerX + Math.cos(angle) * ORBIT_RADIUS * sx;
-    const playerY = centerY + Math.sin(angle) * ORBIT_RADIUS * sy;
-
-    player.style.left = `${playerX}px`;
-    player.style.top = `${playerY}px`;
-
-    // Rotation
-    let rotationDeg = (angle * 180 / Math.PI);
-    if (direction === 1) rotationDeg += 90; else rotationDeg -= 90;
-    player.style.transform = `translate(-50%, -50%) rotate(${rotationDeg}deg)`;
-
-    // 3. Boss Shoots
-    if (Date.now() - lastBossShot > 800) {
-        spawnBossBullet();
-        lastBossShot = Date.now();
+        if (track1) { track1.pause(); track1.currentTime = 0; }
+        if (trackBoss) { trackBoss.currentTime = 0; trackBoss.play().catch(e => console.error(e)); }
     }
 
-    // 4. Update Projectiles
-    updateBossProjectiles();
-}
+    function updateBossBattle() {
+        // 1. Move Boss (Linear X with Sine speed)
+        const t = Date.now();
+        // Move left-right across screen width
+        // Amplitude = window.width/2 - padding
+        const amp = (window.innerWidth / 2) - 60;
+        bossX = centerX + Math.sin(t * 0.0015) * amp;
+        bossY = 100; // Fixed Top
 
-function spawnBossBullet() {
-    const isSpread = Math.random() < 0.4 || bossHP < 40;
+        bossEntity.style.left = `${bossX}px`;
+        bossEntity.style.top = `${bossY}px`;
 
-    // Shoot FROM Dynamic Boss Position
-    const startX = bossX;
-    const startY = bossY;
+        // 2. Move Player (Linear X)
+        let moveDir = 0;
+        if (joystickActive) {
+            moveDir = joystickDeltaX;
+        } else {
+            if (keyLeft) moveDir = -1;
+            if (keyRight) moveDir = 1;
+        }
 
-    // Target Player
-    const loc = locationsData[selectedLocKey];
-    const sx = loc.scaleX || 1;
-    const sy = loc.scaleY || 1;
-    const playerX = centerX + Math.cos(angle) * ORBIT_RADIUS * sx;
-    const playerY = centerY + Math.sin(angle) * ORBIT_RADIUS * sy;
+        const speed = 10 * timeScale; // Pixels per frame
+        playerBossX += moveDir * speed;
 
-    const baseAngle = Math.atan2(playerY - startY, playerX - startX);
-    const speed = 6 * timeScale; // Slower bullets from center require more dodging skills
+        // Clamp to screen
+        if (playerBossX < 30) playerBossX = 30;
+        if (playerBossX > window.innerWidth - 30) playerBossX = window.innerWidth - 30;
 
-    const createBullet = (angleOffset) => {
-        const b = document.createElement('div');
-        b.className = 'boss-bullet';
-        gameContainer.appendChild(b);
-        bossBullets.push({
-            el: b,
-            x: startX,
-            y: startY,
-            vx: Math.cos(baseAngle + angleOffset) * speed,
-            vy: Math.sin(baseAngle + angleOffset) * speed
+        player.style.left = `${playerBossX}px`;
+        player.style.top = `${playerBossY}px`;
+        player.style.transform = 'translate(-50%, -50%) rotate(0deg)';
+
+        // 3. Boss Shoots
+        if (Date.now() - lastBossShot > 800) {
+            spawnBossBullet();
+            lastBossShot = Date.now();
+        }
+
+        // 4. Update Projectiles
+        updateBossProjectiles();
+    }
+
+    function spawnBossBullet() {
+        const isSpread = Math.random() < 0.4 || bossHP < 40;
+        const startX = bossX;
+        const startY = bossY + 60; // Bottom of boss
+
+        const createBullet = (angleInRad) => {
+            const b = document.createElement('div');
+            b.className = 'boss-bullet';
+            gameContainer.appendChild(b);
+            bossBullets.push({
+                el: b,
+                x: startX,
+                y: startY,
+                vx: Math.sin(angleInRad) * 7,
+                vy: Math.cos(angleInRad) * 7 // Downwards if angle 0
+            });
+        };
+
+        if (isSpread) {
+            // Angles: 0 (down), -0.3 (left-down), 0.3 (right-down)
+            createBullet(0);
+            createBullet(-0.3);
+            createBullet(0.3);
+        } else {
+            createBullet(0); // Straight down
+        }
+    }
+
+    function firePlayerProjectile() {
+        if (!isBossBattle) return;
+        if (Date.now() - lastPlayerShot < 150) return;
+        lastPlayerShot = Date.now();
+
+        const p = document.createElement('div');
+        p.className = 'player-projectile';
+        gameContainer.appendChild(p);
+
+        playerProjectiles.push({
+            el: p,
+            x: playerBossX,
+            y: playerBossY - 40,
+            vx: 0,
+            vy: -20 // Straight Up
         });
-    };
 
-    if (isSpread) {
-        createBullet(0);
-        createBullet(-0.4);
-        createBullet(0.4);
-        createBullet(-0.8);
-        createBullet(0.8); // 5-way spread for epicness?
-    } else {
-        createBullet(0);
-        // Maybe rapid fire single shots?
+        if (tg.HapticFeedback) tg.HapticFeedback.impactOccurred('light');
     }
-}
 
-function firePlayerProjectile() {
-    if (!isBossBattle) return;
-    if (Date.now() - lastPlayerShot < 150) return; // Very Fast fire rate
+    function updateBossProjectiles() {
+        // Boss Bullets
+        for (let i = bossBullets.length - 1; i >= 0; i--) {
+            const b = bossBullets[i];
+            b.x += b.vx;
+            b.y += b.vy;
+            b.el.style.left = `${b.x}px`;
+            b.el.style.top = `${b.y}px`;
 
-    lastPlayerShot = Date.now();
+            // Rect Collision Player (approx 60x60)
+            if (Math.abs(b.x - playerBossX) < 30 && Math.abs(b.y - playerBossY) < 30) {
+                gameOver(); return;
+            }
+            if (b.y > window.innerHeight) { b.el.remove(); bossBullets.splice(i, 1); }
+        }
 
-    const p = document.createElement('div');
-    p.className = 'player-projectile';
-    gameContainer.appendChild(p);
+        // Player Projectiles
+        for (let i = playerProjectiles.length - 1; i >= 0; i--) {
+            const p = playerProjectiles[i];
+            p.x += p.vx;
+            p.y += p.vy;
+            p.el.style.left = `${p.x}px`;
+            p.el.style.top = `${p.y}px`;
 
-    const loc = locationsData[selectedLocKey];
-    const sx = loc.scaleX || 1;
-    const sy = loc.scaleY || 1;
-    const playerX = centerX + Math.cos(angle) * ORBIT_RADIUS * sx;
-    const playerY = centerY + Math.sin(angle) * ORBIT_RADIUS * sy;
+            // Rect Collision Boss (approx 80x80)
+            if (Math.abs(p.x - bossX) < 40 && Math.abs(p.y - bossY) < 60) {
+                bossHP -= 4;
+                bossHpFill.style.width = `${(bossHP / bossMaxHP) * 100}%`;
+                p.el.remove();
+                playerProjectiles.splice(i, 1);
 
-    // Shoot INWARDS (Towards Dynamic Boss)
-    const targetX = bossX;
-    const targetY = bossY;
+                bossEntity.style.filter = "drop-shadow(0 0 30px red) brightness(2)";
+                setTimeout(() => bossEntity.style.filter = "drop-shadow(0 0 20px rgba(255,0,0,0.6))", 50);
 
-    const angleToBoss = Math.atan2(targetY - playerY, targetX - playerX);
-    const speed = 20;
+                if (bossHP <= 0) bossVictory();
+                continue;
+            }
+            if (p.y < -50) { p.el.remove(); playerProjectiles.splice(i, 1); }
+        }
+    }
 
-    playerProjectiles.push({
-        el: p,
-        x: playerX,
-        y: playerY,
-        vx: Math.cos(angleToBoss) * speed,
-        vy: Math.sin(angleToBoss) * speed
-    });
+    function bossVictory() {
+        isBossBattle = false;
 
-    if (tg.HapticFeedback) tg.HapticFeedback.impactOccurred('light');
-}
+        // Cleanup
+        bossBullets.forEach(b => b.el.remove());
+        bossBullets = [];
+        playerProjectiles.forEach(p => p.el.remove());
+        playerProjectiles = [];
 
-function updateBossProjectiles() {
-    // Boss Bullets
-    for (let i = bossBullets.length - 1; i >= 0; i--) {
-        const b = bossBullets[i];
-        b.x += b.vx;
-        b.y += b.vy;
-        b.el.style.left = `${b.x}px`;
-        b.el.style.top = `${b.y}px`;
+        bossHud.classList.add('hidden');
+        bossControls.classList.add('hidden');
+        document.getElementById('ui-layer').classList.remove('boss-mode');
 
-        // Col w/ Player
-        const loc = locationsData[selectedLocKey];
-        const sx = loc.scaleX || 1;
-        const sy = loc.scaleY || 1;
-        const playerX = centerX + Math.cos(angle) * ORBIT_RADIUS * sx;
-        const playerY = centerY + Math.sin(angle) * ORBIT_RADIUS * sy;
+        // Reward
+        totalBalance += 1000;
+        score += 500;
+        if (tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
 
-        if (Math.hypot(b.x - playerX, b.y - playerY) < 30) {
-            gameOver();
+
+        // Show center base again
+        const centerBase = document.getElementById('center-base');
+        if (centerBase) centerBase.style.display = 'block';
+
+        // Resume standard spawning
+        bulletInterval = setInterval(spawnBullet, currentSpawnRate / timeScale);
+        spawnCoinsCircle();
+
+        // Music Resume
+        // Music Resume
+        if (trackBoss) {
+            trackBoss.pause();
+            trackBoss.currentTime = 0;
+        }
+        if (track1) {
+            track1.play().catch(e => console.error("Resume main music failed", e));
+        }
+    }
+
+    function gameOver() {
+        if (isBonusRound) {
+            // If died in bonus round, just return to normal
+            exitBonusRound();
             return;
         }
 
-        if (b.y > window.innerHeight) {
-            b.el.remove();
-            bossBullets.splice(i, 1);
+        bossBullets.forEach(b => b.el.remove());
+        playerProjectiles.forEach(p => p.el.remove());
+        bossHud.classList.add('hidden');
+        bossControls.classList.add('hidden');
+        isBossBattle = false;
+
+        // Show center base again
+        const centerBase = document.getElementById('center-base');
+        if (centerBase) centerBase.style.display = 'block';
+
+        isPlaying = false;
+        if (mysteryBox) {
+            mysteryBox.el.remove();
+            mysteryBox = null;
         }
+        clearInterval(bulletInterval);
+        clearInterval(coinInterval);
+        cancelAnimationFrame(gameLoopId);
+        stopMusic();
+
+        finalScoreEl.innerText = score;
+        totalBalanceEl.innerText = totalBalance; // Update menu balance
+        gameOverScreen.classList.remove('hidden');
+        if (tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('error');
+
+        // Hide game balance, show in menu/gameover
+        balanceEl.classList.add('hidden');
+
+        saveProgress(); // Submit score and balance to server
     }
 
-    // Player Projectiles
-    for (let i = playerProjectiles.length - 1; i >= 0; i--) {
-        const p = playerProjectiles[i];
-        p.x += p.vx;
-        p.y += p.vy;
-        p.el.style.left = `${p.x}px`;
-        p.el.style.top = `${p.y}px`;
+    function returnToMenu() {
+        isPlaying = false;
+        clearInterval(bulletInterval);
+        clearInterval(coinInterval);
+        cancelAnimationFrame(gameLoopId);
 
-        // Col w/ Boss (Circle Check against dynamic pos)
-        const distToBoss = Math.hypot(p.x - bossX, p.y - bossY);
+        // Play Menu Music
+        playMusic(trackMenu);
 
-        if (distToBoss < 60) {
-            // HIT!
-            bossHP -= 4;
-            bossHpFill.style.width = `${(bossHP / bossMaxHP) * 100}%`;
+        // Clear entities
+        bullets.forEach(b => b.el.remove());
+        coins.forEach(c => c.el.remove());
+        bullets = [];
+        coins = [];
 
-            p.el.remove();
-            playerProjectiles.splice(i, 1);
+        // Show menu, hide game over
+        gameOverScreen.classList.add('hidden');
+        startScreen.classList.remove('hidden');
+        gameContainer.classList.remove('night-mode');
 
-            // Flash red
-            bossEntity.style.filter = "drop-shadow(0 0 30px red) brightness(2)";
-            setTimeout(() => bossEntity.style.filter = "drop-shadow(0 0 20px rgba(255,0,0,0.6))", 50);
+        // Show Menu Video
+        if (bgVideo) bgVideo.style.display = 'block';
 
-            if (bossHP <= 0) {
-                bossVictory();
-            }
-            continue;
-        }
+        // Hide player and balance
+        player.classList.add('hidden');
+        balanceEl.classList.add('hidden');
 
-        if (p.y < -50) {
-            p.el.remove();
-            playerProjectiles.splice(i, 1);
-        }
+        // Update menu balance
+        totalBalanceEl.innerText = totalBalance;
     }
-}
-
-function bossVictory() {
-    isBossBattle = false;
-
-    // Cleanup
-    bossBullets.forEach(b => b.el.remove());
-    bossBullets = [];
-    playerProjectiles.forEach(p => p.el.remove());
-    playerProjectiles = [];
-
-    bossHud.classList.add('hidden');
-    bossControls.classList.add('hidden');
-    document.getElementById('ui-layer').classList.remove('boss-mode');
-
-    // Reward
-    totalBalance += 1000;
-    score += 500;
-    if (tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
-
-
-    // Show center base again
-    const centerBase = document.getElementById('center-base');
-    if (centerBase) centerBase.style.display = 'block';
-
-    // Resume standard spawning
-    bulletInterval = setInterval(spawnBullet, currentSpawnRate / timeScale);
-    spawnCoinsCircle();
-
-    // Music Resume
-    // Music Resume
-    if (trackBoss) {
-        trackBoss.pause();
-        trackBoss.currentTime = 0;
-    }
-    if (track1) {
-        track1.play().catch(e => console.error("Resume main music failed", e));
-    }
-}
-
-function gameOver() {
-    if (isBonusRound) {
-        // If died in bonus round, just return to normal
-        exitBonusRound();
-        return;
-    }
-
-    bossBullets.forEach(b => b.el.remove());
-    playerProjectiles.forEach(p => p.el.remove());
-    bossHud.classList.add('hidden');
-    bossControls.classList.add('hidden');
-    isBossBattle = false;
-
-    // Show center base again
-    const centerBase = document.getElementById('center-base');
-    if (centerBase) centerBase.style.display = 'block';
-
-    isPlaying = false;
-    if (mysteryBox) {
-        mysteryBox.el.remove();
-        mysteryBox = null;
-    }
-    clearInterval(bulletInterval);
-    clearInterval(coinInterval);
-    cancelAnimationFrame(gameLoopId);
-    stopMusic();
-
-    finalScoreEl.innerText = score;
-    totalBalanceEl.innerText = totalBalance; // Update menu balance
-    gameOverScreen.classList.remove('hidden');
-    if (tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('error');
-
-    // Hide game balance, show in menu/gameover
-    balanceEl.classList.add('hidden');
-
-    saveProgress(); // Submit score and balance to server
-}
-
-function returnToMenu() {
-    isPlaying = false;
-    clearInterval(bulletInterval);
-    clearInterval(coinInterval);
-    cancelAnimationFrame(gameLoopId);
-
-    // Play Menu Music
-    playMusic(trackMenu);
-
-    // Clear entities
-    bullets.forEach(b => b.el.remove());
-    coins.forEach(c => c.el.remove());
-    bullets = [];
-    coins = [];
-
-    // Show menu, hide game over
-    gameOverScreen.classList.add('hidden');
-    startScreen.classList.remove('hidden');
-    gameContainer.classList.remove('night-mode');
-
-    // Show Menu Video
-    if (bgVideo) bgVideo.style.display = 'block';
-
-    // Hide player and balance
-    player.classList.add('hidden');
-    balanceEl.classList.add('hidden');
-
-    // Update menu balance
-    totalBalanceEl.innerText = totalBalance;
-}

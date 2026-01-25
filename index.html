@@ -5,8 +5,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Platina Run</title>
-    <link rel="stylesheet" href="style.css?v=41">
-    <link rel="stylesheet" href="boss.css?v=41">
+    <link rel="stylesheet" href="style.css?v=42">
+    <link rel="stylesheet" href="boss.css?v=42">
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -95,15 +95,20 @@
     </div>
 
     <div id="boss-controls" class="hidden">
+        <!-- Left Fire Button -->
         <button id="boss-fire-btn">FIRE</button>
-        <button id="boss-move-btn">MOVE</button>
+
+        <!-- Right Joystick Zone -->
+        <div id="joystick-zone">
+            <div id="joystick-knob"></div>
+        </div>
     </div>
 
     <div id="center-base"></div>
     <div id="orbit-path"></div>
     <div id="player" class="hidden"></div>
 </div>
-<script src="game.js?v=41"></script>
+<script src="game.js?v=42"></script>
 </body>
 
 </html>
