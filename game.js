@@ -628,6 +628,9 @@ document.body.addEventListener('click', () => {
 }, { once: true }); // Run only once
 
 function startGame() {
+    // Prevent duplicate loops!
+    cancelAnimationFrame(gameLoopId);
+
     // Load audio on first interaction (if not loaded)
     loadAudio();
 
@@ -1024,6 +1027,7 @@ function gameLoop() {
         const dist = Math.hypot(mysteryBox.x - playerX, mysteryBox.y - playerY);
         if (dist < 40) {
             enterBonusRound();
+            return; // Stop this loop instance, startGame called a new one!
         }
     }
 
