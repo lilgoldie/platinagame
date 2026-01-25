@@ -1073,7 +1073,8 @@ function enterBonusRound() {
     };
 
     // Pick Random Location (Excluding current)
-    const keys = Object.keys(locationsData).filter(key => key !== selectedLocKey);
+    // Pick Random Location (Excluding current AND 'fun_time' because it's too hard for bonus)
+    const keys = Object.keys(locationsData).filter(key => key !== selectedLocKey && key !== 'fun_time');
     const randomKey = keys[Math.floor(Math.random() * keys.length)];
     selectedLocKey = randomKey;
 
@@ -1101,11 +1102,20 @@ function exitBonusRound() {
     isBonusRound = false;
 
     // Restore
-    // Restore State directly from saved values (Simplest and most reliable)
-    selectedLocKey = savedState.loc;
-    currentLevel = savedState.level;
-    currentBulletSpeed = savedState.speed;
-    currentSpawnRate = savedState.rate;
+    if (savedState) {
+        selectedLocKey = savedState.loc;
+        currentLevel = savedState.level;
+        currentBulletSpeed = savedState.speed;
+        currentSpawnRate = savedState.rate;
+    } else {
+        // Fallback if something went wrong
+        currentBulletSpeed = 2;
+        currentSpawnRate = 1200;
+    }
+
+    // Safety Clamp
+    if (currentBulletSpeed > 10) currentBulletSpeed = 10;
+    if (currentSpawnRate < 300) currentSpawnRate = 300;
 
     startGame(true); // Restart back at old location
 
