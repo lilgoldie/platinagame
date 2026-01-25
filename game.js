@@ -719,11 +719,13 @@ function startGame() {
     angle = -Math.PI / 2; // Start at top
     direction = 1; // Default clockwise
 
-    // Reset Levels
-    currentLevel = 1;
-    const speedMult = loc.speedMultiplier || 1;
-    currentBulletSpeed = 2.0 * speedMult;
-    currentSpawnRate = 1200 / speedMult;
+    // Reset Levels (Only if NOT resuming/bonus transition)
+    if (arguments[0] !== true) {
+        currentLevel = 1;
+        const speedMult = loc.speedMultiplier || 1;
+        currentBulletSpeed = 2.0 * speedMult;
+        currentSpawnRate = 1200 / speedMult;
+    }
 
     // Update Orbit Visual
     const orbitPath = document.getElementById('orbit-path');
@@ -1075,8 +1077,8 @@ function gameLoop() {
             bullets: [...bullets] // Actually we clear bullets anyway
         };
 
-        // Pick Random Location
-        const keys = Object.keys(locationsData);
+        // Pick Random Location (Excluding current)
+        const keys = Object.keys(locationsData).filter(key => key !== selectedLocKey);
         const randomKey = keys[Math.floor(Math.random() * keys.length)];
         selectedLocKey = randomKey;
 
