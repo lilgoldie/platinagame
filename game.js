@@ -233,7 +233,9 @@ window.addEventListener('resize', () => {
 
 // Controls
 let direction = 1; // 1 = Clockwise, -1 = Counter-Clockwise
+
 let baseSpeed = PLAYER_SPEED;
+let timeScale = 1.0; // Global time dilation for smooth acceleration
 
 // Handle input (Touch, click, spacebar) to reverse direction
 const toggleDirection = (e) => {
@@ -723,7 +725,8 @@ function startGame() {
         currentLevel = 1;
         const speedMult = loc.speedMultiplier || 1;
         currentBulletSpeed = 2.0 * speedMult;
-        currentSpawnRate = 1200 / speedMult;
+        currentSpawnRate = 1200 / speedMult; // Base rate
+        timeScale = 1.0; // Reset time scale
         mysteryBoxSpawnedInGame = false; // Reset mystery box for new game
     }
 
@@ -772,14 +775,20 @@ function updateLevel() {
     currentLevel++;
 
     // Increase difficulty
-    currentBulletSpeed += 0.1; // Faster bullets (gradually)
-    if (currentSpawnRate > 500) {
-        currentSpawnRate -= 50; // More frequent bullets (gradually)
+    // Increase difficulty More Slowly for longer sessions (Corsairs style)
+    // Instead of hard stat bumps, we increase timeScale slightly
+    timeScale += 0.02; // +2% speed per level
+
+    // Also bump stats very gently
+    currentBulletSpeed += 0.05;
+    if (currentSpawnRate > 400) {
+        currentSpawnRate -= 20;
     }
 
-    // Restart spawner with new rate
+    // Restart spawner with new rate (adjusted by timeScale)
     clearInterval(bulletInterval);
-    bulletInterval = setInterval(spawnBullet, currentSpawnRate);
+    // Real rate = BaseRate / timeScale
+    bulletInterval = setInterval(spawnBullet, currentSpawnRate / timeScale);
 
     // Optional: Visual feedback for level up could be added here
     if (tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
@@ -863,9 +872,14 @@ function spawnBullet() {
         el: bullet,
         x: centerX,
         y: centerY,
-        vx: Math.cos(bulletAngle) * currentBulletSpeed,
-        vy: Math.sin(bulletAngle) * currentBulletSpeed
+        vx: Math.cos(bulletAngle) * currentBulletSpeed * timeScale,
+        vy: Math.sin(bulletAngle) * currentBulletSpeed * timeScale
     });
+}
+// Enhanced Spawning Logic for Patterns
+function spawnPattern() {
+    // placeholder for simple usage, mostly handled in spawnBullet logic if we wanted. 
+    // For now, let's just make spawnBullet smart.
 }
 
 const TOTAL_COINS = 24; // How many coins in the circle
