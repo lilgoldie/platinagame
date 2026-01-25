@@ -1271,29 +1271,28 @@ function startBossBattle() {
     if (bossMoveBtn) bossMoveBtn.style.display = 'none';
     if (bossFireBtn) bossFireBtn.style.display = 'flex';
 
-    // CENTERALIZED BOSS LOGIC
     // Hide center base
     const centerBase = document.getElementById('center-base');
     if (centerBase) centerBase.style.display = 'none';
 
-    // Hide Boss HUD Image (He is in center now)
+    // Boss Position (Fixed Top Line)
     const bossHudImg = document.getElementById('boss-entity');
-    if (bossHudImg) bossHudImg.style.display = 'none'; // Only show HP bar
-
-    // Create Center Boss Sprite if not exists/managed by CSS? 
-    // We'll just position the 'boss-entity' in center via JS for now, or use a new element?
-    // Let's re-use 'boss-entity' but move it to center container?
-    // Easier: Just manipulate boss-entity styles in updateBossBattle to be center.
     if (bossHudImg) {
         bossHudImg.style.display = 'block';
-        bossHudImg.style.top = '50%';
-        bossHudImg.style.left = '50%';
-        bossHudImg.style.transform = 'translate(-50%, -50%)';
         bossHudImg.style.position = 'absolute';
-        bossHudImg.style.width = '120px'; // Bigger
-        bossHudImg.style.height = '120px';
-        bossHudImg.style.zIndex = '10'; // Above background, below player
+        bossHudImg.style.top = '80px';
+        bossHudImg.style.left = '50%';
+        bossHudImg.style.transform = 'translate(-50%, 0)';
     }
+    bossX = centerX;
+    bossY = 100;
+
+    // Player Position (Fixed Bottom Line - Start in Middle)
+    playerBossX = centerX;
+    playerBossY = window.innerHeight - 120;
+
+    // Reset standard player visual
+    player.style.transform = 'translate(-50%, -50%) rotate(0deg)';
 
     // Visuals
     if (tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('warning');
