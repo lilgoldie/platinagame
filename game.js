@@ -1332,34 +1332,48 @@ function updateBossBattle() {
 }
 
 function spawnBossBullet() {
-    const b = document.createElement('div');
-    b.className = 'boss-bullet';
-    gameContainer.appendChild(b);
+    // pattern: 1 direct, or 3 spread?
+    // Let's make it exciting: 30% chance for shotgun spread
+    const isSpread = Math.random() < 0.3 || bossHP < 50; // Angry boss spams spread
 
-    const startX = bossX; // Boss center from X
-    const startY = 140; // Approx below boss image
+    const startX = bossX;
+    const startY = 140;
 
+    // Target Player
     const loc = locationsData[selectedLocKey];
     const sx = loc.scaleX || 1;
     const sy = loc.scaleY || 1;
     const playerX = centerX + Math.cos(angle) * ORBIT_RADIUS * sx;
     const playerY = centerY + Math.sin(angle) * ORBIT_RADIUS * sy;
 
-    const angleToPlayer = Math.atan2(playerY - startY, playerX - startX);
-    const speed = 6 * timeScale;
+    const baseAngle = Math.atan2(playerY - startY, playerX - startX);
+    const speed = 7 * timeScale;
 
-    bossBullets.push({
-        el: b,
-        x: startX,
-        y: startY,
-        vx: Math.cos(angleToPlayer) * speed,
-        vy: Math.sin(angleToPlayer) * speed
-    });
+    const createBullet = (angleOffset) => {
+        const b = document.createElement('div');
+        b.className = 'boss-bullet';
+        gameContainer.appendChild(b);
+        bossBullets.push({
+            el: b,
+            x: startX,
+            y: startY,
+            vx: Math.cos(baseAngle + angleOffset) * speed,
+            vy: Math.sin(baseAngle + angleOffset) * speed
+        });
+    };
+
+    if (isSpread) {
+        createBullet(0);
+        createBullet(-0.3); // ~15 degrees
+        createBullet(0.3);
+    } else {
+        createBullet(0);
+    }
 }
 
 function firePlayerProjectile() {
     if (!isBossBattle) return;
-    if (Date.now() - lastPlayerShot < 250) return;
+    if (Date.now() - lastPlayerShot < 200) return; // Faster fire rate
 
     lastPlayerShot = Date.now();
 
@@ -1373,17 +1387,21 @@ function firePlayerProjectile() {
     const playerX = centerX + Math.cos(angle) * ORBIT_RADIUS * sx;
     const playerY = centerY + Math.sin(angle) * ORBIT_RADIUS * sy;
 
-    // Shoot UP (aimed at boss height roughly or just straight up)
-    // Let's aim slightly at boss to help player? Or just straight up?
-    // User said "we shoot at it". Straight up is skill-based. Homing is easier.
-    // Let's do straight up towards boss Y level.
+    // FIX: Aim DIRECTLY at Boss (Auto-Aim) instead of dumb "Up"
+    // Boss Center approx: bossX, 80 (top)
+    // Actually bossY is defined global = 80
+    const targetX = bossX;
+    const targetY = 80 + 60; // Center of boss roughly (top + half height)
+
+    const angleToBoss = Math.atan2(targetY - playerY, targetX - playerX);
+    const speed = 18; // Fast plasma
 
     playerProjectiles.push({
         el: p,
         x: playerX,
         y: playerY,
-        vx: 0,
-        vy: -15
+        vx: Math.cos(angleToBoss) * speed,
+        vy: Math.sin(angleToBoss) * speed
     });
 
     if (tg.HapticFeedback) tg.HapticFeedback.impactOccurred('medium');
