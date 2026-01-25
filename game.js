@@ -1085,8 +1085,23 @@ function enterBonusRound() {
     selectedLocKey = randomKey;
 
     // Apply Bonus Modifiers
-    currentBulletSpeed *= 1.1; // Minimal increase 
-    currentSpawnRate *= 0.9;
+    // RECALCULATE speed for the NEW location to avoid "insane" inherited speeds
+    // If we came from a Hard map (Speed 3.0) to Easy map (Speed 2.0), 3.0 would be too fast.
+    const newLoc = locationsData[selectedLocKey];
+    const newMult = newLoc.speedMultiplier || 1;
+
+    // Calculate appropriate base speed for this level on this map
+    let newBaseSpeed = (2.0 * newMult) + ((currentLevel - 1) * 0.1);
+
+    // Apply Bonus Modifiers (10% faster than normal for this map/level)
+    currentBulletSpeed = newBaseSpeed * 1.1;
+
+    // Calculate Spawn Rate
+    let newBaseRate = 1200 / newMult;
+    let rateDecrease = (currentLevel - 1) * 50;
+    currentSpawnRate = (newBaseRate - rateDecrease) * 0.9;
+
+    if (currentSpawnRate < 200) currentSpawnRate = 200;
 
     // Visuals & Setup
     startGame(true); // restart with new loc, passing 'keepScore' flag implicitly by not resetting score var which is global
