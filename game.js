@@ -641,13 +641,13 @@ function startGame() {
             centerBase.style.height = '100px';
         }
 
-        // Remove border for Fun Time (as requested "no white outline")
-        if (loc.id === 'fun_time') {
+        // Border logic: White border only for 'liga', others clean
+        if (loc.id === 'liga') {
+            centerBase.style.border = '3px solid #ffffff';
+            centerBase.style.boxShadow = '0 0 20px rgba(255, 255, 255, 0.3)';
+        } else {
             centerBase.style.border = 'none';
             centerBase.style.boxShadow = 'none';
-        } else {
-            centerBase.style.border = '2px solid rgba(255, 255, 255, 0.1)';
-            centerBase.style.boxShadow = '0 0 50px rgba(0, 0, 0, 0.5)';
         }
     } else {
         centerBase.style.display = 'none';
