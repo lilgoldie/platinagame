@@ -10,6 +10,7 @@ tg.ready();
 let track1 = null; // Game music
 let track2 = null; // Night mode music
 let trackMenu = null; // Menu music
+let trackBoss = null; // Boss music
 let audioLoaded = false;
 
 // Global Error Handler for user debugging
@@ -619,6 +620,11 @@ function loadAudio() {
     track2.loop = true;
     track2.volume = 0.5;
     track2.preload = 'auto';
+
+    trackBoss = new Audio('bossfight.mp3');
+    trackBoss.loop = true;
+    trackBoss.volume = 0.6;
+    trackBoss.preload = 'auto';
 }
 
 function playMusic(track) {
@@ -642,6 +648,7 @@ function stopMusic() {
     if (track1) track1.pause();
     if (track2) track2.pause();
     if (trackMenu) trackMenu.pause();
+    if (trackBoss) trackBoss.pause();
 }
 
 // Initialize audio on first user interaction
@@ -1264,6 +1271,10 @@ function startBossBattle() {
 
     // Visuals
     if (tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('warning');
+
+    // Music Switch
+    if (track1) track1.pause();
+    playMusic(trackBoss);
 }
 
 function updateBossBattle() {
@@ -1441,6 +1452,10 @@ function bossVictory() {
     // Resume standard spawning
     bulletInterval = setInterval(spawnBullet, currentSpawnRate / timeScale);
     spawnCoinsCircle();
+
+    // Music Resume
+    if (trackBoss) trackBoss.pause();
+    playMusic(track1);
 }
 
 function gameOver() {
