@@ -793,7 +793,24 @@ function spawnBullet() {
     // Determine bullet angle
     let bulletAngle;
     if (selectedLocKey === 'fun_time') {
-        bulletAngle = angle; // Aim directly at player
+        // Predictive Aiming logic to catch AFK players
+        const sx = loc.scaleX || 1;
+        const sy = loc.scaleY || 1;
+
+        // Estimate travel time to player's current approximate radius
+        // We use current player position distance as approximation for impact distance
+        const playerR = Math.hypot(Math.cos(angle) * sx, Math.sin(angle) * sy) * ORBIT_RADIUS;
+        const timeToImpact = playerR / currentBulletSpeed;
+
+        // Predict player's future angle (Parametric)
+        const futureAngle = angle + (PLAYER_SPEED * direction * timeToImpact);
+
+        // Calculate actual Coordinates of that future position
+        const predX = Math.cos(futureAngle) * ORBIT_RADIUS * sx;
+        const predY = Math.sin(futureAngle) * ORBIT_RADIUS * sy;
+
+        // Aim at the predicted coordinate
+        bulletAngle = Math.atan2(predY, predX);
     } else {
         bulletAngle = Math.random() * Math.PI * 2;
     }
