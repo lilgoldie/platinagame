@@ -256,7 +256,6 @@ const startBalance = tgUser ? (parseInt(localStorage.getItem(`platinaBalance_${t
 let totalBalance = startBalance;
 let angle = 0;
 let bullets = [];
-// Variables
 let coins = [];
 let mysteryBox = null;
 let isBonusRound = false;
@@ -265,11 +264,413 @@ let bonusTimeout = null;
 let mysteryBoxAttempted = false;
 let mysteryBoxSpawnedInGame = false;
 let lastBulletPlayerAngle = 0; // Anti-Camp tracking
+
 // BOSS STATE
 let isBossBattle = false;
 let bossBattleOccurred = false;
+let bossHP = 100;
+let bossMaxHP = 100;
+let bossX = 0;
+let bossY = 80;
+let bossDirection = 1;
+let bossBullets = [];
+let playerProjectiles = [];
+let lastBossShot = 0;
+let lastPlayerShot = 0;
+let playerBossX = 0;
+let playerBossY = 0;
+let keyLeft = false;
+let keyRight = false;
+let joystickActive = false;
+let joystickDeltaX = 0;
 
-// ... (Rest of state same) ...
+let gameLoopId;
+let bulletInterval;
+let coinInterval;
+
+// LOCATIONS DATA
+const locationsData = {
+    'liga': {
+        id: 'liga',
+        name: 'liga la sosa',
+        price: 0,
+        trackUrl: 'liga.mp3',
+        bossImg: 'liga_boss.png',
+        bgImg: 'clouds_hq.png'
+    },
+    'matrix': {
+        id: 'matrix',
+        name: 'НЕО',
+        price: 20000,
+        trackUrl: 'matrix_music.mp3',
+        bossImg: 'matrix_boss.png',
+        bgImg: 'matrix.png'
+    },
+    'santa': {
+        id: 'santa',
+        name: 'Санта Клаус',
+        price: 50000,
+        trackUrl: 'santa.mp3',
+        bossImg: 'santa_boss.png',
+        bgImg: 'santa_bg.jpg',
+        bulletType: 'snowflake'
+    },
+    'fun_time': {
+        id: 'fun_time',
+        name: 'Время на веселье',
+        price: 100000,
+        trackUrl: 'fun.mp3',
+        bossImg: 'forfun.png',
+        bgImg: '',
+        bulletType: 'fireball',
+        centerWidth: 200,
+        centerHeight: 280,
+        scaleX: 1.1,
+        scaleY: 1.5,
+        speedMultiplier: 1.5
+    }
+};
+
+// SKINS DATA
+const skinsData = [
+    { id: 'skin_default', name: 'Basic', price: 0, img: '1769085933769.png' },
+    { id: 'skin_goblin', name: 'Goblin', price: 100000, img: 'skin_goblin.png' },
+    { id: 'skin_cyborg', name: 'Cyborg', price: 200000, img: 'cyborg.png' },
+    { id: 'skin_neo', name: 'Neo', price: 1000000, img: 'skin_neo.png' }
+];
+
+// INVENTORY STATE
+const userSuffix = tgUser ? `_${tgUser.id}` : '';
+const KEY_INVENTORY = `platinaPurchasedLocs${userSuffix}`;
+const KEY_SELECTED_LOC = `platinaSelectedLoc${userSuffix}`;
+const KEY_SELECTED_SKIN = `platinaSelectedSkin${userSuffix}`;
+
+let purchasedLocs = JSON.parse(localStorage.getItem(KEY_INVENTORY)) || ['liga', 'skin_default'];
+let selectedLocKey = localStorage.getItem(KEY_SELECTED_LOC) || 'liga';
+let selectedSkinKey = localStorage.getItem(KEY_SELECTED_SKIN) || 'skin_default';
+
+// Ensure default items
+if (!purchasedLocs.includes('liga')) purchasedLocs.push('liga');
+if (!purchasedLocs.includes('skin_default')) purchasedLocs.push('skin_default');
+
+// Game Params
+let currentBulletSpeed = BULLET_SPEED;
+let currentSpawnRate = BULLET_SPAWN_RATE;
+let currentLevel = 1;
+
+// UI ELEMENTS
+const locationsBtn = document.getElementById('locations-btn');
+const skinsBtn = document.getElementById('skins-btn');
+const locationsScreen = document.getElementById('locations-screen');
+const skinsScreen = document.getElementById('skins-screen');
+const locationsList = document.getElementById('locations-list');
+const backToMenuBtn = document.getElementById('back-to-menu-btn');
+const locBalanceEl = document.getElementById('loc-balance');
+const skinBalanceEl = document.getElementById('skin-balance');
+const currentSkinCard = document.getElementById('current-skin-card');
+const prevSkinBtn = document.getElementById('prev-skin-btn');
+const nextSkinBtn = document.getElementById('next-skin-btn');
+
+let currentSkinIndex = 0;
+
+// UI FUNCTIONS
+function updateMenuAvatar() {
+    const avatar = document.getElementById('menu-avatar');
+    if (avatar) {
+        const skin = skinsData.find(s => s.id === selectedSkinKey) || skinsData[0];
+        avatar.src = skin.img;
+        if (player) player.style.backgroundImage = `url('${skin.img}')`;
+    }
+}
+// Initial call
+updateMenuAvatar();
+
+// LOCATIONS MENU
+if (locationsBtn) {
+    locationsBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        renderLocations();
+        if (locBalanceEl) locBalanceEl.innerText = `💰 ${totalBalance}`;
+        startScreen.classList.add('hidden');
+        locationsScreen.classList.remove('hidden');
+    });
+}
+
+function renderLocations() {
+    locationsList.innerHTML = '';
+    Object.values(locationsData).forEach(loc => {
+        const isPurchased = purchasedLocs.includes(loc.id);
+        const isSelected = selectedLocKey === loc.id;
+
+        const card = document.createElement('div');
+        card.className = `location-card ${isSelected ? 'selected' : ''}`;
+
+        let btnHtml = '';
+        if (isSelected) {
+            btnHtml = `<button class="loc-btn" style="background: #4caf50; color: #fff; cursor: default;">SELECTED</button>`;
+        } else if (isPurchased) {
+            btnHtml = `<button class="loc-btn" style="background: #03dac6;" onclick="event.stopPropagation(); window.selectLocation('${loc.id}')">SELECT</button>`;
+        } else {
+            btnHtml = `<button class="loc-btn" style="background: #cf6679;" onclick="event.stopPropagation(); window.buyLocation('${loc.id}')">BUY</button>`;
+        }
+
+        let priceHtml = '';
+        if (isSelected || isPurchased) {
+            priceHtml = `<div class="loc-price" style="color: #03dac6; opacity: 0.7;">OWNED</div>`;
+        } else {
+            priceHtml = `<div class="loc-price">${loc.price === 0 ? 'FREE' : loc.price + '$'}</div>`;
+        }
+
+        card.innerHTML = `
+            <img src="${loc.bossImg}" class="location-icon" alt="${loc.name}">
+            <div class="loc-info">
+                <div class="loc-name">${loc.name}</div>
+                ${priceHtml}
+            </div>
+            ${btnHtml}
+        `;
+        if (isPurchased && !isSelected) {
+            card.onclick = () => window.selectLocation(loc.id);
+        }
+        locationsList.appendChild(card);
+    });
+}
+
+// Global window functions for HTML callbacks
+window.selectLocation = (id) => {
+    selectedLocKey = id;
+    localStorage.setItem(KEY_SELECTED_LOC, id);
+    if (tg.HapticFeedback) tg.HapticFeedback.selectionChanged();
+    renderLocations();
+};
+
+window.buyLocation = (id) => {
+    const loc = locationsData[id];
+    if (totalBalance >= loc.price) {
+        totalBalance -= loc.price;
+        purchasedLocs.push(id);
+        localStorage.setItem(`platinaBalance${userSuffix}`, totalBalance);
+        localStorage.setItem(KEY_INVENTORY, JSON.stringify(purchasedLocs));
+        totalBalanceEl.innerText = totalBalance;
+        balanceEl.innerText = `💰 ${totalBalance}`;
+        if (locBalanceEl) locBalanceEl.innerText = `💰 ${totalBalance}`;
+        saveProgress();
+        if (tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
+        window.selectLocation(id);
+    } else {
+        if (tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('error');
+        alert(`Need ${loc.price}$!`);
+    }
+};
+
+if (backToMenuBtn) {
+    backToMenuBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        locationsScreen.classList.add('hidden');
+        startScreen.classList.remove('hidden');
+    });
+}
+
+window.closeLocationsMenu = () => {
+    locationsScreen.classList.add('hidden');
+    startScreen.classList.remove('hidden');
+};
+
+
+// SKINS MENU
+function renderSkinCard() {
+    const skin = skinsData[currentSkinIndex];
+    const isPurchased = purchasedLocs.includes(skin.id);
+    const isSelected = selectedSkinKey === skin.id;
+
+    let btnHtml = '';
+    let priceHtml = '';
+
+    if (isSelected) {
+        btnHtml = `<button class="loc-btn" style="background: #4caf50; color: #fff; cursor: default;">SELECTED</button>`;
+        priceHtml = '<div class="skin-price" style="color: #4caf50; opacity: 0.7;">OWNED</div>';
+    } else if (isPurchased) {
+        btnHtml = `<button class="loc-btn" style="background: #bb86fc;" onclick="event.stopPropagation(); window.selectSkin('${skin.id}')">SELECT</button>`;
+        priceHtml = '<div class="skin-price" style="color: #bb86fc; opacity: 0.7;">OWNED</div>';
+    } else {
+        btnHtml = `<button class="loc-btn" style="background: #cf6679;" onclick="event.stopPropagation(); window.buySkin('${skin.id}')">BUY</button>`;
+        priceHtml = `<div class="skin-price">${skin.price.toLocaleString()}$</div>`;
+    }
+
+    currentSkinCard.innerHTML = `
+        <img src="${skin.img}" class="skin-preview" alt="${skin.name}">
+        <div class="skin-name">${skin.name}</div>
+        ${priceHtml}
+        ${btnHtml}
+    `;
+}
+
+if (skinsBtn) {
+    skinsBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        startScreen.classList.add('hidden');
+        skinsScreen.classList.remove('hidden');
+        if (skinBalanceEl) skinBalanceEl.innerText = `💰 ${totalBalance}`;
+        renderSkinCard();
+    });
+}
+
+if (prevSkinBtn) {
+    prevSkinBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        currentSkinIndex--;
+        if (currentSkinIndex < 0) currentSkinIndex = skinsData.length - 1;
+        renderSkinCard();
+    });
+}
+
+if (nextSkinBtn) {
+    nextSkinBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        currentSkinIndex++;
+        if (currentSkinIndex >= skinsData.length) currentSkinIndex = 0;
+        renderSkinCard();
+    });
+}
+
+window.selectSkin = (id) => {
+    selectedSkinKey = id;
+    localStorage.setItem(KEY_SELECTED_SKIN, id);
+    if (tg.HapticFeedback) tg.HapticFeedback.selectionChanged();
+    updateMenuAvatar();
+    renderSkinCard();
+};
+
+window.buySkin = (id) => {
+    const skin = skinsData.find(s => s.id === id);
+    if (totalBalance >= skin.price) {
+        totalBalance -= skin.price;
+        purchasedLocs.push(id);
+        if (tgUser) localStorage.setItem(`platinaBalance_${tgUser.id}`, totalBalance);
+        localStorage.setItem(KEY_INVENTORY, JSON.stringify(purchasedLocs));
+        totalBalanceEl.innerText = totalBalance;
+        balanceEl.innerText = `💰 ${totalBalance}`;
+        if (skinBalanceEl) skinBalanceEl.innerText = `💰 ${totalBalance}`;
+        saveProgress();
+        if (tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
+        renderSkinCard();
+    } else {
+        if (tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('error');
+        alert(`Need ${skin.price}$!`);
+    }
+};
+
+window.closeSkinsMenu = () => {
+    skinsScreen.classList.add('hidden');
+    startScreen.classList.remove('hidden');
+};
+
+// CONTROLS LISTENER
+let direction = 1;
+const playBtn = document.getElementById('play-btn');
+playBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    startGame();
+});
+
+const joystickZone = document.getElementById('joystick-zone');
+const joystickKnob = document.getElementById('joystick-knob');
+const bossFireBtn = document.getElementById('boss-fire-btn');
+
+document.addEventListener('touchstart', (e) => {
+    // Only toggle direction if NOT touching controls
+    if (e.target.closest('#boss-controls')) return;
+    if (e.target.closest('.location-card')) return;
+    if (e.target.closest('.skin-card')) return;
+    if (e.target.closest('button')) return;
+
+    // Toggle
+    if (isPlaying && !isBossBattle) {
+        if (e.type === 'touchstart') e.preventDefault();
+        direction *= -1;
+    }
+}, { passive: false });
+
+document.addEventListener('mousedown', (e) => {
+    if (e.target.closest('#boss-controls')) return;
+    if (e.target.closest('.location-card')) return;
+    if (e.target.closest('button')) return;
+
+    if (isPlaying && !isBossBattle) {
+        direction *= -1;
+    }
+});
+
+document.addEventListener('keydown', (e) => {
+    if (isBossBattle) {
+        if (e.code === 'ArrowLeft' || e.code === 'KeyA') keyLeft = true;
+        if (e.code === 'ArrowRight' || e.code === 'KeyD') keyRight = true;
+        if (e.code === 'Space') firePlayerProjectile();
+    } else {
+        if (e.code === 'Space' || e.code === 'ArrowUp') {
+            if (isPlaying) direction *= -1;
+        }
+    }
+});
+
+document.addEventListener('keyup', (e) => {
+    if (isBossBattle) {
+        if (e.code === 'ArrowLeft' || e.code === 'KeyA') keyLeft = false;
+        if (e.code === 'ArrowRight' || e.code === 'KeyD') keyRight = false;
+    }
+});
+
+// Joystick Logic
+if (joystickZone && joystickKnob) {
+    joystickZone.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        joystickActive = true;
+        updateJoystick(e.touches[0].clientX);
+    }, { passive: false });
+
+    joystickZone.addEventListener('touchmove', (e) => {
+        e.preventDefault();
+        if (joystickActive) {
+            updateJoystick(e.touches[0].clientX);
+        }
+    }, { passive: false });
+
+    joystickZone.addEventListener('touchend', (e) => {
+        e.preventDefault();
+        joystickActive = false;
+        joystickDeltaX = 0;
+        joystickKnob.style.transform = `translate(-50%, -50%)`;
+    });
+}
+
+function updateJoystick(clientX) {
+    if (!joystickZone) return;
+    const rect = joystickZone.getBoundingClientRect();
+    const cX = rect.left + rect.width / 2;
+    const maxDist = rect.width / 2 - 20;
+
+    let delta = clientX - cX;
+    if (delta > maxDist) delta = maxDist;
+    if (delta < -maxDist) delta = -maxDist;
+
+    joystickKnob.style.transform = `translate(calc(-50% + ${delta}px), -50%)`;
+    joystickDeltaX = delta / maxDist;
+}
+
+if (bossFireBtn) {
+    bossFireBtn.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        firePlayerProjectile();
+    }, { passive: false });
+    bossFireBtn.addEventListener('mousedown', (e) => {
+        e.stopPropagation();
+        firePlayerProjectile();
+    });
+}
+// Restart/Menu listeners
+restartBtn.addEventListener('click', (e) => { e.stopPropagation(); startGame(); });
+menuBtn.addEventListener('click', (e) => { e.stopPropagation(); returnToMenu(); });
 
 // ... (startGame function) ...
 function startGame() {
