@@ -1167,12 +1167,9 @@ function startBossBattle() {
     // Reset HP Bar
     if (bossHpFill) bossHpFill.style.width = '100%';
 
-    // Set Boss Image dynamically
+    // FIX 1: Always use Rat King for Boss Battle (Do not overwrite with Location Boss)
     if (bossEntity) {
-        const loc = locationsData[selectedLocKey];
-        if (loc && loc.bossImg) {
-            bossEntity.src = loc.bossImg;
-        }
+        bossEntity.src = 'rat_boss.png'; // FORCE RAT KING
         bossEntity.style.display = 'block';
     }
 
@@ -1195,19 +1192,13 @@ function startBossBattle() {
 
     // Music
     try {
-        if (track1) { track1.pause(); track1.currentTime = 0; }
+        stopMusic(); // Ensure everything stopped first
         const bossMusic = new Audio('bossfight.mp3');
         bossMusic.loop = true;
         bossMusic.volume = 0.6;
         bossMusic.play().catch(e => console.error("Music play fail", e));
         trackBoss = bossMusic;
     } catch (e) { }
-
-    stopMusic();
-    if (trackBoss) {
-        trackBoss.currentTime = 0;
-        trackBoss.play().catch(e => { });
-    }
 
     // Clear Game Loop Items
     bullets.forEach(b => b.el.remove()); bullets = [];
@@ -1395,19 +1386,24 @@ function gameOver() {
     bossControls.classList.add('hidden');
     isBossBattle = false;
 
+    // FIX 4: Clear Game/Location Background so Menu Video is visible
+    gameContainer.style.backgroundImage = 'none';
+    gameContainer.style.backgroundColor = 'transparent';
+
     // Restore Menu Video
     if (bgVideo) {
         bgVideo.style.display = 'block';
         if (bgVideo.src.includes('bossfon')) {
             bgVideo.src = 'bg_optimized_v2.mp4';
-            bgVideo.play().catch(e => { });
         }
+        bgVideo.play().catch(e => { });
     }
 
     const centerBase = document.getElementById('center-base');
     if (centerBase) centerBase.style.display = 'block';
+
     const orbitPath = document.getElementById('orbit-path');
-    if (orbitPath) orbitPath.style.display = 'block';
+    if (orbitPath) orbitPath.style.display = 'none';
 
     isPlaying = false;
     if (mysteryBox) { mysteryBox.el.remove(); mysteryBox = null; }
@@ -1429,25 +1425,38 @@ function returnToMenu() {
     clearInterval(bulletInterval);
     clearInterval(coinInterval);
     cancelAnimationFrame(gameLoopId);
+
+    // FIX 3: Music Overlay & Restart Menu Music
+    stopMusic();
     playMusic(trackMenu);
 
     bullets.forEach(b => b.el.remove());
     coins.forEach(c => c.el.remove());
     bullets = []; coins = [];
+    bossBullets.forEach(b => b.el.remove()); bossBullets = [];
+    playerProjectiles.forEach(p => p.el.remove()); playerProjectiles = [];
 
     gameOverScreen.classList.add('hidden');
     startScreen.classList.remove('hidden');
     gameContainer.classList.remove('night-mode');
 
+    // FIX 4: Clear Game/Location Background
+    gameContainer.style.backgroundImage = 'none';
+    gameContainer.style.backgroundColor = 'transparent';
+
     if (bgVideo) {
         bgVideo.style.display = 'block';
         if (bgVideo.src.includes('bossfon')) {
             bgVideo.src = 'bg_optimized_v2.mp4';
-            bgVideo.play().catch(e => { });
         }
+        bgVideo.play().catch(e => { });
     }
     player.classList.add('hidden');
     balanceEl.classList.add('hidden');
+
+    if (bossHud) bossHud.classList.add('hidden');
+    if (bossControls) bossControls.classList.add('hidden');
+
     totalBalanceEl.innerText = totalBalance;
 }
 
@@ -1462,7 +1471,8 @@ function loadAudio() {
 
         // Unlock audio context on iOS/Chrome
         const unlock = () => {
-            if (trackMenu) trackMenu.play().catch(e => { });
+            // FIX 3: Only play menu music if NOT in game
+            if (!isPlaying && trackMenu) trackMenu.play().catch(e => { });
             audioLoaded = true;
             document.removeEventListener('touchstart', unlock);
             document.removeEventListener('click', unlock);
@@ -1480,8 +1490,8 @@ function playMusic(track) {
 }
 
 function stopMusic() {
-    if (trackMenu) trackMenu.pause();
-    if (track1) track1.pause();
-    if (track2) track2.pause();
-    if (trackBoss) trackBoss.pause();
+    if (trackMenu) { trackMenu.pause(); trackMenu.currentTime = 0; }
+    if (track1) { track1.pause(); track1.currentTime = 0; }
+    if (track2) { track2.pause(); track2.currentTime = 0; }
+    if (trackBoss) { trackBoss.pause(); trackBoss.currentTime = 0; }
 }
