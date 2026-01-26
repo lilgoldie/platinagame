@@ -184,16 +184,8 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
-    // --- GPU ACCELERATION HINTS ---
-    // Keep this for performance
-    const styleSheet = document.createElement("style");
-    styleSheet.innerText = `
-        .bullet, .coin, #player, #center-base {
-            will-change: transform;
-            transform: translate3d(0,0,0);
-        }
-    `;
-    document.head.appendChild(styleSheet);
+    // --- GPU ACCELERATION HINTS REMOVED ---
+    // (Caused visual bugs by overriding CSS transforms)
 });
 
 // ---------------------------------
