@@ -147,9 +147,45 @@ async function saveProgress() {
     } catch (e) { console.error("Save failed", e); }
 }
 
-// Initial Sync - wait for DOM to be ready
+// Initial Sync - wait for any DOM to be ready
 document.addEventListener('DOMContentLoaded', () => {
     syncUser();
+
+    // --- AUTOMATIC OPTIMIZATION ---
+    // Detect mobile or small screens and default to Lite Mode (No Video, Simplified Effects)
+    const isMobile = window.innerWidth < 768;
+    const bgVideo = document.getElementById('bg-video');
+
+    function applyAutoOptimization() {
+        // If mobile, force lite mode styles (defined in CSS overrides)
+        // and do NOT load video
+        if (isMobile) {
+            document.body.classList.add('lite-mode');
+            if (bgVideo) {
+                bgVideo.style.display = 'none';
+                bgVideo.pause();
+                bgVideo.src = "";
+            }
+            console.log("Optimization: Auto-Enabled (Mobile/Tablet detected)");
+        } else {
+            // Desktop: Try to play video but handle errors gracefully
+            if (bgVideo) {
+                bgVideo.style.display = 'block';
+                if (!bgVideo.src || bgVideo.src === window.location.href) {
+                    if (bgVideo.dataset.src) {
+                        bgVideo.src = bgVideo.dataset.src;
+                        // Low priority loading
+                        bgVideo.preload = 'metadata';
+                        bgVideo.load();
+                        // Only play if allowed
+                        bgVideo.play().catch(e => console.log("Video autoplay blocked or failed:", e));
+                    }
+                }
+            }
+        }
+    }
+
+    applyAutoOptimization();
 });
 
 // ---------------------------------
@@ -1368,17 +1404,16 @@ function startBossBattle() {
     const orbitPath = document.getElementById('orbit-path');
     if (orbitPath) orbitPath.style.display = 'none';
 
-    // Hide Menu Video
-    if (bgVideo) bgVideo.style.display = 'none';
-
-    // Set Background (Random if Test Mode or safeguard)
-    if (!gameContainer.style.backgroundImage || gameContainer.style.backgroundImage === 'none') {
-        const keys = Object.keys(locationsData).filter(k => locationsData[k].bgImg);
-        const rndKey = keys[Math.floor(Math.random() * keys.length)];
-        const img = locationsData[rndKey].bgImg;
-        gameContainer.style.backgroundImage = `url('${img}')`;
-        gameContainer.style.backgroundSize = 'cover';
+    // BOSS VIDEO BACKGROUND
+    // Ensure video is visible and playing the boss loop
+    if (bgVideo) {
+        bgVideo.style.display = 'block';
+        bgVideo.src = 'bossfon_opt.mp4';
+        bgVideo.loop = true;
+        bgVideo.muted = true; // Still muted usually, boss music is separate audio
+        bgVideo.play().catch(e => console.log("Bg video play fail", e));
     }
+    gameContainer.style.backgroundImage = 'none'; // Clear any static BG
 
     // Stop Menu Music & others
     stopMusic(); // Helpers to stop everything first
@@ -1750,6 +1785,16 @@ function gameOver() {
     bossControls.classList.add('hidden');
     isBossBattle = false;
 
+    // RESTORE MENU VIDEO (Important!)
+    if (bgVideo) {
+        bgVideo.style.display = 'block'; // Make sure it's visible if hidden
+        // Only reset if it was changed (boss mode)
+        if (bgVideo.src.includes('bossfon')) {
+            bgVideo.src = 'bg_optimized_v2.mp4';
+            bgVideo.play().catch(e => console.log(e));
+        }
+    }
+
     // Show center base again
     const centerBase = document.getElementById('center-base');
     if (centerBase) centerBase.style.display = 'block';
@@ -1800,7 +1845,13 @@ function returnToMenu() {
     gameContainer.classList.remove('night-mode');
 
     // Show Menu Video
-    if (bgVideo) bgVideo.style.display = 'block';
+    if (bgVideo) {
+        bgVideo.style.display = 'block';
+        if (bgVideo.src.includes('bossfon')) {
+            bgVideo.src = 'bg_optimized_v2.mp4';
+            bgVideo.play().catch(e => console.log(e));
+        }
+    }
 
     // Hide player and balance
     player.classList.add('hidden');
