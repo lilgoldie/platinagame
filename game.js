@@ -234,9 +234,16 @@ function updateDimensions() {
     centerX = window.innerWidth / 2;
     centerY = window.innerHeight / 2;
 
-    // Responsive Orbit Radius: 35% of the smaller screen dimension
+    // Responsive Orbit Radius:
+    // Mobile (portrait) needs to be careful not to be too wide.
     const minDim = Math.min(window.innerWidth, window.innerHeight);
-    ORBIT_RADIUS = Math.max(100, minDim * 0.35); // At least 100px.
+    let scaleFactor = 0.35; // Default PC
+
+    if (window.innerWidth < 768) {
+        scaleFactor = 0.30; // Smaller on mobile (30% of screen width approx)
+    }
+
+    ORBIT_RADIUS = Math.max(80, minDim * scaleFactor);
 
     // Update Orbit Path Visual
     const orbitPath = document.getElementById('orbit-path');
@@ -247,6 +254,8 @@ function updateDimensions() {
 }
 window.addEventListener('resize', updateDimensions);
 updateDimensions(); // Initial call
+
+
 
 // State
 let isPlaying = false;
