@@ -1130,6 +1130,7 @@ function exitBonusRound() {
 }
 
 // --- BOSS BATTLE LOGIC ---
+// --- BOSS BATTLE LOGIC ---
 const bossHud = document.getElementById('boss-hud');
 const bossControls = document.getElementById('boss-controls');
 const bossEntity = document.getElementById('boss-entity');
@@ -1145,13 +1146,35 @@ function startBossBattle() {
     bossBattleOccurred = true;
     isPlaying = true;
 
+    // Initialize Coordinates properly
+    if (!centerX) updateDimensions();
+    bossX = centerX;
+    bossY = 100;
+    playerBossX = centerX;
+    playerBossY = window.innerHeight - 220;
+    bossMaxHP = 100;
+    bossHP = 100;
+
+    // Reset HP Bar
+    if (bossHpFill) bossHpFill.style.width = '100%';
+
+    // Set Boss Image dynamically
+    if (bossEntity) {
+        const loc = locationsData[selectedLocKey];
+        if (loc && loc.bossImg) {
+            bossEntity.src = loc.bossImg;
+        }
+        bossEntity.style.display = 'block';
+    }
+
     playerImmunityUntil = Date.now() + 2000;
     cancelAnimationFrame(gameLoopId);
     gameLoopId = requestAnimationFrame(gameLoop);
 
     if (player) {
         player.classList.remove('hidden');
-        player.style.transform = 'translate(-50%, -50%) rotate(0deg)';
+        player.style.left = playerBossX + 'px';
+        player.style.top = playerBossY + 'px';
     }
     if (startScreen) startScreen.classList.add('hidden');
     if (gameOverScreen) gameOverScreen.classList.add('hidden');
@@ -1177,10 +1200,7 @@ function startBossBattle() {
         trackBoss.play().catch(e => { });
     }
 
-    // NO SWITCHING BG. KEEP LOCATION BG.
-
-    bossHP = 100;
-    bossMaxHP = 100;
+    // Clear Game Loop Items
     bullets.forEach(b => b.el.remove()); bullets = [];
     coins.forEach(c => c.el.remove()); coins = [];
     bossBullets.forEach(b => b.el.remove()); bossBullets = [];
@@ -1199,23 +1219,6 @@ function startBossBattle() {
 
     const centerBase = document.getElementById('center-base');
     if (centerBase) centerBase.style.display = 'none';
-
-    // Boss Entity
-    if (bossEntity) {
-        bossEntity.style.display = 'block';
-        bossEntity.style.top = '80px';
-        bossEntity.style.left = '50%';
-        bossEntity.style.transform = 'translate(-50%, 0)';
-    }
-    bossX = centerX;
-    bossY = 100;
-    playerBossX = centerX;
-    playerBossY = window.innerHeight - 220;
-
-    if (player) {
-        player.style.left = playerBossX + 'px';
-        player.style.top = playerBossY + 'px';
-    }
 
     if (tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('warning');
 }
@@ -1249,7 +1252,8 @@ function updateBossBattle() {
         if (player) {
             player.style.left = `${playerBossX}px`;
             player.style.top = `${playerBossY}px`;
-            player.style.transform = 'translate(-50%, -50%) rotate(0deg)';
+            player.style.transform = 'translate(-50%, -50%) rotate(0deg)'; // Ensure rotation is reset
+
             // Immunity Flash
             if (Date.now() < playerImmunityUntil) {
                 player.style.opacity = (Math.floor(Date.now() / 100) % 2 === 0) ? '0.5' : '1';
@@ -1290,7 +1294,8 @@ function spawnBossBullet() {
         const dx = playerBossX - startX;
         const dy = playerBossY - startY;
         const dist = Math.hypot(dx, dy);
-        createBullet((dx / dist) * 6, (dy / dist) * 6);
+        if (dist > 0) createBullet((dx / dist) * 6, (dy / dist) * 6);
+        else createBullet(0, 6);
     } else {
         createBullet((Math.random() - 0.5) * 2, 5);
     }
@@ -1330,11 +1335,13 @@ function updateBossProjectiles() {
         p.el.style.top = `${p.y}px`;
         if (Math.abs(p.x - bossX) < 40 && Math.abs(p.y - bossY) < 60) {
             bossHP -= 4;
-            bossHpFill.style.width = `${(bossHP / bossMaxHP) * 100}%`;
+            if (bossHpFill) bossHpFill.style.width = `${(bossHP / bossMaxHP) * 100}%`;
             p.el.remove();
             playerProjectiles.splice(i, 1);
-            bossEntity.style.filter = "drop-shadow(0 0 30px red) brightness(2)";
-            setTimeout(() => bossEntity.style.filter = "drop-shadow(0 0 20px rgba(255,0,0,0.6))", 50);
+            if (bossEntity) {
+                bossEntity.style.filter = "drop-shadow(0 0 30px red) brightness(2)";
+                setTimeout(() => bossEntity.style.filter = "drop-shadow(0 0 20px rgba(255,0,0,0.6))", 50);
+            }
             if (bossHP <= 0) bossVictory();
             continue;
         }
@@ -1346,7 +1353,7 @@ function bossVictory() {
     isBossBattle = false;
     bossBullets.forEach(b => b.el.remove()); bossBullets = [];
     playerProjectiles.forEach(p => p.el.remove()); playerProjectiles = [];
-    bossHud.classList.add('hidden');
+    if (bossHud) bossHud.classList.add('hidden');
     if (bossControls) {
         bossControls.classList.add('hidden');
         bossControls.style.pointerEvents = 'none';
