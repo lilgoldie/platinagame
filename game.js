@@ -1441,3 +1441,38 @@ function returnToMenu() {
     balanceEl.classList.add('hidden');
     totalBalanceEl.innerText = totalBalance;
 }
+
+// --- HELPER FUNCTIONS ---
+function loadAudio() {
+    if (audioLoaded) return;
+    try {
+        if (trackMenu) trackMenu.load();
+        if (track1) track1.load();
+        if (track2) track2.load();
+        if (trackBoss) trackBoss.load();
+
+        // Unlock audio context on iOS/Chrome
+        const unlock = () => {
+            if (trackMenu) trackMenu.play().catch(e => { });
+            audioLoaded = true;
+            document.removeEventListener('touchstart', unlock);
+            document.removeEventListener('click', unlock);
+        };
+        document.addEventListener('touchstart', unlock, { once: true });
+        document.addEventListener('click', unlock, { once: true });
+    } catch (e) { console.error("Audio Load Error", e); }
+}
+
+function playMusic(track) {
+    if (!track) return;
+    stopMusic();
+    track.currentTime = 0;
+    track.play().catch(e => console.log("Music play prevented", e));
+}
+
+function stopMusic() {
+    if (trackMenu) trackMenu.pause();
+    if (track1) track1.pause();
+    if (track2) track2.pause();
+    if (trackBoss) trackBoss.pause();
+}
