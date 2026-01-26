@@ -151,41 +151,48 @@ async function saveProgress() {
 document.addEventListener('DOMContentLoaded', () => {
     syncUser();
 
-    // --- AUTOMATIC OPTIMIZATION ---
-    // Detect mobile or small screens and default to Lite Mode (No Video, Simplified Effects)
-    const isMobile = window.innerWidth < 768;
+    // --- SMART BACKGROUND LOADING (NO AUTO-DOWNGRADE) ---
+    // Strategy: Show High-Quality Poster immediately. Load video in background.
+    // Only switch to video when it is fully ready to play without buffering.
+
     const bgVideo = document.getElementById('bg-video');
 
-    function applyAutoOptimization() {
-        // If mobile, force lite mode styles (defined in CSS overrides)
-        // and do NOT load video
-        if (isMobile) {
-            document.body.classList.add('lite-mode');
-            if (bgVideo) {
-                bgVideo.style.display = 'none';
-                bgVideo.pause();
-                bgVideo.src = "";
-            }
-            console.log("Optimization: Auto-Enabled (Mobile/Tablet detected)");
-        } else {
-            // Desktop: Try to play video but handle errors gracefully
-            if (bgVideo) {
-                bgVideo.style.display = 'block';
-                if (!bgVideo.src || bgVideo.src === window.location.href) {
-                    if (bgVideo.dataset.src) {
-                        bgVideo.src = bgVideo.dataset.src;
-                        // Low priority loading
-                        bgVideo.preload = 'metadata';
-                        bgVideo.load();
-                        // Only play if allowed
-                        bgVideo.play().catch(e => console.log("Video autoplay blocked or failed:", e));
-                    }
-                }
-            }
+    if (bgVideo) {
+        // Ensure video is hidden initially so poster shows
+        // bgVideo.style.display = 'none'; // Done in CSS/HTML ideally, but allow here to be safe
+        bgVideo.style.opacity = '0';
+        bgVideo.style.transition = 'opacity 2s ease';
+
+        // Prepare video
+        if (bgVideo.dataset.src) {
+            bgVideo.src = bgVideo.dataset.src;
+            bgVideo.load();
         }
+
+        // When enough is buffered to play through...
+        bgVideo.addEventListener('canplaythrough', () => {
+            console.log("Background Video Ready - Playing");
+            bgVideo.play().then(() => {
+                bgVideo.style.opacity = '1'; // Fade in video over the poster
+            }).catch(e => console.log("Autoplay blocked:", e));
+        }, { once: true });
+
+        // If it stalls/errors, we just keep the poster (opacity 0)
+        bgVideo.addEventListener('error', (e) => {
+            console.log("Video load error, keeping static background");
+        });
     }
 
-    applyAutoOptimization();
+    // --- GPU ACCELERATION HINTS ---
+    // Force GPU rendering for moving elements to reduce CPU load (FPS boost)
+    const styleSheet = document.createElement("style");
+    styleSheet.innerText = `
+        .bullet, .coin, #player, #center-base {
+            will-change: transform;
+            transform: translate3d(0,0,0); /* Force Hardware Acceleration */
+        }
+    `;
+    document.head.appendChild(styleSheet);
 });
 
 // ---------------------------------
