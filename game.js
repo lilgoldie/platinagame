@@ -151,45 +151,46 @@ async function saveProgress() {
 document.addEventListener('DOMContentLoaded', () => {
     syncUser();
 
-    // --- SMART BACKGROUND LOADING (NO AUTO-DOWNGRADE) ---
-    // Strategy: Show High-Quality Poster immediately. Load video in background.
-    // Only switch to video when it is fully ready to play without buffering.
-
+    // --- BACKGROUND VIDEO LOADER ---
     const bgVideo = document.getElementById('bg-video');
 
     if (bgVideo) {
-        // Ensure video is hidden initially so poster shows
-        // bgVideo.style.display = 'none'; // Done in CSS/HTML ideally, but allow here to be safe
-        bgVideo.style.opacity = '0';
-        bgVideo.style.transition = 'opacity 2s ease';
+        // Standard behavior: Poster is visible by default (from HTML).
 
-        // Prepare video
-        if (bgVideo.dataset.src) {
-            bgVideo.src = bgVideo.dataset.src;
-            bgVideo.load();
+        // Check for explicitly restricted data mode
+        const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+        const isSaveData = conn && (conn.saveData === true || conn.effectiveType === 'slow-2g' || conn.effectiveType === '2g');
+
+        if (isSaveData) {
+            console.log("Optimization: Data Saver / Slow Connection detected. Keep Poster, skip video.");
+            // Do not set src, do not load. Poster remains.
+        } else {
+            // Load Video
+            if (bgVideo.dataset.src) {
+                bgVideo.src = bgVideo.dataset.src;
+                // bgVideo.load(); // Not strictly needed if src set, but good for explicit trigger
+
+                var playPromise = bgVideo.play();
+                if (playPromise !== undefined) {
+                    playPromise.then(_ => {
+                        // Video playback started
+                        console.log("Background video playing");
+                    }).catch(error => {
+                        // Auto-play was prevented or load failed
+                        console.log("Background video autoplay blocked/failed. Stats visible.", error);
+                    });
+                }
+            }
         }
-
-        // When enough is buffered to play through...
-        bgVideo.addEventListener('canplaythrough', () => {
-            console.log("Background Video Ready - Playing");
-            bgVideo.play().then(() => {
-                bgVideo.style.opacity = '1'; // Fade in video over the poster
-            }).catch(e => console.log("Autoplay blocked:", e));
-        }, { once: true });
-
-        // If it stalls/errors, we just keep the poster (opacity 0)
-        bgVideo.addEventListener('error', (e) => {
-            console.log("Video load error, keeping static background");
-        });
     }
 
     // --- GPU ACCELERATION HINTS ---
-    // Force GPU rendering for moving elements to reduce CPU load (FPS boost)
+    // Keep this for performance
     const styleSheet = document.createElement("style");
     styleSheet.innerText = `
         .bullet, .coin, #player, #center-base {
             will-change: transform;
-            transform: translate3d(0,0,0); /* Force Hardware Acceleration */
+            transform: translate3d(0,0,0);
         }
     `;
     document.head.appendChild(styleSheet);
